@@ -168,6 +168,14 @@ class VoiceInputManager(
         else -> 1f
     }
 
+    private fun resolveRecordingModel(prefs: SharedPreferences, useDedicatedStt: Boolean): String? =
+        if (useDedicatedStt) resolveVoiceSttModel(
+            prefs.getString(Settings.PREF_VOICE_STT_MODEL, Defaults.PREF_VOICE_STT_MODEL) ?: Defaults.PREF_VOICE_STT_MODEL,
+            prefs.getString(Settings.PREF_VOICE_STT_MODEL_CUSTOM, Defaults.PREF_VOICE_STT_MODEL_CUSTOM) ?: "")
+        else resolveProviderModel(
+            prefs.getString(Settings.PREF_VOICE_MODEL, Defaults.PREF_VOICE_MODEL) ?: Defaults.PREF_VOICE_MODEL,
+            prefs.getString(Settings.PREF_VOICE_MODEL_CUSTOM, Defaults.PREF_VOICE_MODEL_CUSTOM) ?: "")
+
     @Synchronized
     fun startRecording(useDedicatedStt: Boolean = false) {
         if (state != State.IDLE) return
@@ -202,6 +210,12 @@ class VoiceInputManager(
                 return
             }
             currentUseDedicatedStt = true
+        }
+
+        // A missing model is reported now, not after the user has spoken.
+        if (resolveRecordingModel(prefs, currentUseDedicatedStt) == null) {
+            showImeToast(context, R.string.voice_error_no_model)
+            return
         }
 
         // Before the first unlock, credential-encrypted storage is not available for the clip.
@@ -454,10 +468,6 @@ class VoiceInputManager(
         val prefs = context.prefs()
         val provider = AiProvider.fromPref(prefs.getString(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER))
         val apiKey = SecretStore.getApiKey(context, provider.apiKeyPrefKey(), provider.defaultApiKey())
-        val selectedModel = prefs.getString(Settings.PREF_VOICE_MODEL, Defaults.PREF_VOICE_MODEL) ?: Defaults.PREF_VOICE_MODEL
-        val customModel = prefs.getString(Settings.PREF_VOICE_MODEL_CUSTOM, Defaults.PREF_VOICE_MODEL_CUSTOM) ?: ""
-        val selectedSttModel = prefs.getString(Settings.PREF_VOICE_STT_MODEL, Defaults.PREF_VOICE_STT_MODEL) ?: Defaults.PREF_VOICE_STT_MODEL
-        val customSttModel = prefs.getString(Settings.PREF_VOICE_STT_MODEL_CUSTOM, Defaults.PREF_VOICE_STT_MODEL_CUSTOM) ?: ""
         val useDedicatedStt = currentUseDedicatedStt
         // STT has its own prompt, dictionary, and expected-languages prefs so users can tune
         // the dedicated transcription endpoint independently of the chat-audio path. Falling
@@ -501,11 +511,7 @@ class VoiceInputManager(
             resolveProviderModel(polishModelSelected, polishModelCustom)
         } else null
 
-        val model = if (useDedicatedStt) {
-            resolveVoiceSttModel(selectedSttModel, customSttModel)
-        } else {
-            resolveProviderModel(selectedModel, customModel)
-        }
+        val model = resolveRecordingModel(prefs, useDedicatedStt)
         if (model == null) {
             wavFile.delete()
             currentUseDedicatedStt = false
@@ -526,7 +532,7 @@ class VoiceInputManager(
             provider = provider,
             useZeroDataRetention = useZdr,
             transcriptionMode = if (useDedicatedStt) VoiceTranscriptionMode.DEDICATED_STT else VoiceTranscriptionMode.CHAT_AUDIO,
-            transcriptionLanguage = localeHint?.toOpenRouterSttLanguage(),
+            transcriptionLanguage = sttLanguageField(localeHint, expectedLanguages),
             disableReasoning = !allowReasoning,
             // The read clock only starts once the whole clip has been flushed, so this covers
             // server processing rather than upload. A clip up to 30 s keeps the historical 90 s;

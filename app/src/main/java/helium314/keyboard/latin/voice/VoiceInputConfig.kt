@@ -75,8 +75,18 @@ private fun startOfZwjSequenceBefore(text: String, zwjIndex: Int): Int {
     return start
 }
 
+/** Closing and sentence punctuation. A clip that starts a word after it gets a space. */
+private val SPACE_AFTER_PUNCTUATION: Set<Int> = ".,!?;:)]}”…।".map { it.code }.toSet()
+
+/** A letter, a digit, or a combining mark (many Indic words end in a vowel sign). */
+private fun isWordChar(cp: Int): Boolean = Character.isLetterOrDigit(cp) ||
+    Character.getType(cp).toByte().let {
+        it == Character.NON_SPACING_MARK || it == Character.COMBINING_SPACING_MARK || it == Character.ENCLOSING_MARK
+    }
+
 /**
- * Prepends a space when the cursor sits immediately after a letter/digit, and appends one
+ * Prepends a space when the cursor sits immediately after a letter, digit, combining mark, or
+ * closing punctuation, and appends one
  * when the next char is a letter/digit. Keeps `"hello".world` from becoming `"hello"world`.
  * Accepts a [VoiceInputManager.SpacingContext] whose fields are Unicode code points (surrogate-pair safe),
  * or null to leave the text unchanged.
@@ -89,7 +99,8 @@ internal fun applySpacing(text: String, ctx: VoiceInputManager.SpacingContext?):
     val trailingIsWhitespace = Character.isWhitespace(trailingCp)
     // No space next to a script that does not use spaces (CJK, kana), as in joinSegments (R-17).
     val needsLeading = ctx.charBefore?.let {
-        Character.isLetterOrDigit(it) && !leadingIsWhitespace && !isSpacelessScript(it) && !isSpacelessScript(leadingCp)
+        !leadingIsWhitespace && !isSpacelessScript(it) && !isSpacelessScript(leadingCp) &&
+            (isWordChar(it) || (it in SPACE_AFTER_PUNCTUATION && Character.isLetterOrDigit(leadingCp)))
     } == true
     val needsTrailing = ctx.charAfter?.let {
         Character.isLetterOrDigit(it) && !trailingIsWhitespace && !isSpacelessScript(it) && !isSpacelessScript(trailingCp)
@@ -306,6 +317,10 @@ internal fun resolveVoiceSttModel(selectedModel: String, customModel: String): S
 internal fun Locale.toOpenRouterSttLanguage(): String? =
     language.takeIf { it.length == 2 && it.all { ch -> ch.isLetter() } }?.lowercase(Locale.ROOT)
 
+/** The hard STT `language` field. A set expected-languages list keeps language detection free. */
+internal fun sttLanguageField(localeHint: Locale?, expectedLanguagesRaw: String): String? =
+    if (parseExpectedLanguages(expectedLanguagesRaw).isEmpty()) localeHint?.toOpenRouterSttLanguage() else null
+
 internal fun resolveVoicePrompt(
     savedPrompt: String,
     localeHint: Locale? = null,
@@ -324,7 +339,7 @@ internal fun resolveVoicePrompt(
         .trim()
     return ResolvedVoicePrompt(
         systemPrompt = systemPrompt,
-        runtimeInstruction = localeHintInstruction(systemPrompt, localeHint),
+        runtimeInstruction = localeHintInstruction(localeHint),
     )
 }
 
@@ -356,11 +371,10 @@ private fun dictionaryInstruction(terms: List<String>): String? {
     }
 }
 
-private fun localeHintInstruction(systemPrompt: String, localeHint: Locale?): String? {
+private fun localeHintInstruction(localeHint: Locale?): String? {
     if (localeHint == null) return null
     val tag = localeHint.toLanguageTag()
     if (tag.isBlank() || tag.equals("und", ignoreCase = true)) return null
-    if (systemPrompt.contains(tag, ignoreCase = true)) return null
     val display = localeHint.getDisplayName(Locale.ENGLISH).ifBlank { tag }
     return "Expected spoken language: $display [$tag]."
 }

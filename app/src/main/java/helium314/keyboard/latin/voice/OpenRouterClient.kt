@@ -821,7 +821,8 @@ class OpenRouterClient(
             // same transient, retryable condition.
             throw unusableResponse("API response missing choices")
         }
-        when (choices.optJSONObject(0)?.optString("finish_reason")) {
+        val finishReason = choices.optJSONObject(0)?.optString("finish_reason")
+        when (finishReason) {
             // The upstream failed in the middle of the answer. What came back is only a part,
             // and a second request usually works.
             "error" -> throw unusableResponse("The answer stopped with an error")
@@ -838,6 +839,9 @@ class OpenRouterClient(
             // as a substitute: the same model fills that field with its scratchpad ("First, the
             // user has provided a system instruction…") just as often as with the finished answer,
             // and typing a scratchpad into the user's text field is worse than one retry.
+            if (finishReason == "content_filter") {
+                throw OpenRouterException("The content filter stopped the answer", STATUS_CONTENT_FILTER)
+            }
             throw unusableResponse("API response missing content")
         }
         return content
@@ -898,6 +902,8 @@ class OpenRouterClient(
         val text = json.optString("text").trim().takeIf { it.isNotEmpty() }
             ?: json.optString("transcription").trim()
         if (text.isEmpty()) {
+            // An envelope outside ENVELOPE_STATUSES is an upstream fault, not silence (same as parseContent).
+            if (!json.isNull("error")) throw unusableResponse("API error envelope")
             // A transcription endpoint that returns an empty string heard no speech — silence, or
             // a clip that is only background noise. That is a property of the recording, so
             // re-uploading it would fail identically and only cost the user another request.

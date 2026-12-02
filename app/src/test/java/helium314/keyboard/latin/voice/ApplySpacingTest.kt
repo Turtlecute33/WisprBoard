@@ -76,4 +76,20 @@ class ApplySpacingTest {
         val resultBeforeLetter = applySpacing(endsWithSpace, SpacingContext(charBefore = null, charAfter = 'b'.code))
         assertEquals(endsWithSpace, resultBeforeLetter)
     }
+
+    @Test
+    fun clipAfterPunctuationGetsLeadingSpaceOnlyWhenItStartsAWord() {
+        assertEquals(" How are you?", applySpacing("How are you?", SpacingContext(charBefore = '.'.code, charAfter = null)))
+        assertEquals(" and", applySpacing("and", SpacingContext(charBefore = ','.code, charAfter = null)))
+        assertEquals(", and", applySpacing(", and", SpacingContext(charBefore = '.'.code, charAfter = null)))
+        assertEquals("word", applySpacing("word", SpacingContext(charBefore = '('.code, charAfter = null)))
+        assertEquals("OK", applySpacing("OK", SpacingContext(charBefore = 0x3002, charAfter = null)))
+    }
+
+    @Test
+    fun clipAfterACombiningMarkGetsLeadingSpace() {
+        // U+0948 is a Devanagari vowel sign (Mn), the end of many Hindi words.
+        val result = applySpacing("\u0905\u0917\u0932\u093E", SpacingContext(charBefore = 0x0948, charAfter = null))
+        assertEquals(" \u0905\u0917\u0932\u093E", result)
+    }
 }

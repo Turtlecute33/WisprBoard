@@ -162,4 +162,21 @@ class ParseResponseTest {
     fun plainTextTranscriptionBodyIsAccepted() {
         assertEquals("Hello. This is a test.", client().parseTranscriptionContent("Hello. This is a test.\n"))
     }
+
+    @Test
+    fun anUnlistedErrorEnvelopeInATranscriptionIsUnusableNotNoSpeech() {
+        listOf(
+            """{"error":{"message":"Provider returned error","code":400}}""",
+            """{"error":{"message":"down","code":503}}""",
+            """{"error":{"message":"x"}}""",
+        ).forEach {
+            assertStatus(OpenRouterClient.STATUS_UNUSABLE_RESPONSE, it) { body -> client().parseTranscriptionContent(body) }
+        }
+    }
+
+    @Test
+    fun aContentFilteredDictationWithoutTextIsNotRetried() {
+        val body = """{"choices":[{"message":{"content":null},"finish_reason":"content_filter"}]}"""
+        assertStatus(OpenRouterClient.STATUS_CONTENT_FILTER, body) { client().parseContent(it) }
+    }
 }

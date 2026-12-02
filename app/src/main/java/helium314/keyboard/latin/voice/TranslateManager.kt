@@ -124,7 +124,7 @@ class TranslateManager(
             return R.string.voice_error_no_api_key
         }
         if (resolveModel() == null) {
-            return R.string.voice_error_no_model
+            return R.string.translate_error_no_model
         }
         if (!isNetworkAvailable(context)) {
             return R.string.voice_error_no_network

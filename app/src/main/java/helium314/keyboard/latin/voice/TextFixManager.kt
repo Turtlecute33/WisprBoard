@@ -140,6 +140,14 @@ class TextFixManager(
             return
         }
 
+        val selectedModel = prefs.getString(Settings.PREF_TEXT_FIX_MODEL, Defaults.PREF_TEXT_FIX_MODEL) ?: Defaults.PREF_TEXT_FIX_MODEL
+        val customModel = prefs.getString(Settings.PREF_TEXT_FIX_MODEL_CUSTOM, Defaults.PREF_TEXT_FIX_MODEL_CUSTOM) ?: ""
+        val model = resolveProviderModel(selectedModel, customModel)
+        if (model == null) {
+            showImeToast(context, R.string.text_fix_error_no_model)
+            return
+        }
+
         val selected = callbacks.getSelectedText()?.toString().orEmpty()
         if (selected.isBlank()) {
             // No text goes out without a selection that the user can see. Select the full text
@@ -154,14 +162,6 @@ class TextFixManager(
             return
         }
         val input = selected
-
-        val selectedModel = prefs.getString(Settings.PREF_TEXT_FIX_MODEL, Defaults.PREF_TEXT_FIX_MODEL) ?: Defaults.PREF_TEXT_FIX_MODEL
-        val customModel = prefs.getString(Settings.PREF_TEXT_FIX_MODEL_CUSTOM, Defaults.PREF_TEXT_FIX_MODEL_CUSTOM) ?: ""
-        val model = resolveProviderModel(selectedModel, customModel)
-        if (model == null) {
-            showImeToast(context, R.string.voice_error_no_model)
-            return
-        }
         val prompt = (prefs.getString(variant.promptPref, variant.promptDefault) ?: variant.promptDefault)
             .trim().ifEmpty { variant.promptDefault }
         val useZdr = provider == AiProvider.OPENROUTER &&

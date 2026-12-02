@@ -114,4 +114,28 @@ class VoiceInputConfigTest {
         assertFalse(isDataPolicyRefusal(404, "No endpoints found for some/model."))
         assertFalse(isDataPolicyRefusal(400, "No endpoints found matching your data policy"))
     }
+
+    @Test
+    fun localeHintIsSentForBareLanguageTagsWithTheDefaultPrompt() {
+        // The default prompt contains "it", "de" and "es" as parts of other words.
+        assertEquals(
+            "Expected spoken language: Italian [it].",
+            resolveVoicePrompt(savedPrompt = "", localeHint = Locale.forLanguageTag("it")).runtimeInstruction,
+        )
+        assertEquals(
+            "Expected spoken language: German [de].",
+            resolveVoicePrompt(savedPrompt = "", localeHint = Locale.forLanguageTag("de")).runtimeInstruction,
+        )
+        assertEquals(
+            "Expected spoken language: Spanish [es].",
+            resolveVoicePrompt(savedPrompt = "", localeHint = Locale.forLanguageTag("es")).runtimeInstruction,
+        )
+    }
+
+    @Test
+    fun sttLanguageFieldIsFreeWhenExpectedLanguagesAreSet() {
+        assertEquals("de", sttLanguageField(Locale.GERMANY, ""))
+        assertNull(sttLanguageField(Locale.GERMANY, "English, German"))
+        assertNull(sttLanguageField(null, ""))
+    }
 }
