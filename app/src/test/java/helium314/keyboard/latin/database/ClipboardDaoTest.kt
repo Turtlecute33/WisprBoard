@@ -3,6 +3,7 @@ package helium314.keyboard.latin.database
 
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.App
+import helium314.keyboard.latin.ClipboardHistoryManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +50,14 @@ class ClipboardDaoTest {
         }
         assertEquals(0, dao.count())
         db.execSQL("DELETE FROM CLIPBOARD") // the failed delete left the row in the table
+    }
+
+    @Test
+    fun tooLongTextIsNotStored() {
+        val dao = requireNotNull(ClipboardDao.getInstance(context))
+        dao.clear()
+        dao.addPinnedClip(1L, "a".repeat(ClipboardHistoryManager.MAX_CLIP_TEXT_LENGTH + 1))
+        assertEquals(0, dao.count())
     }
 
     @Test

@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -485,7 +487,7 @@ private fun BoxScope.ClipActionSheet(state: ClipboardPanelState, actions: Clipbo
             shape = RoundedCornerShape(topStart = ClipboardShapes.sheet, topEnd = ClipboardShapes.sheet),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 10.dp)) {
                 Box(
                     Modifier
                         .padding(bottom = 6.dp)
@@ -821,6 +823,14 @@ private fun KeyboardTextView(
             caretVisible = !caretVisible
         }
     }
+    // Keep the caret in view: the text area can be much smaller than the text.
+    val caretRequester = remember { BringIntoViewRequester() }
+    if (!singleLine) LaunchedEffect(buffer.text, buffer.cursor, layout) {
+        val result = layout ?: return@LaunchedEffect
+        val cursor = buffer.cursor.coerceIn(0, result.layoutInput.text.length)
+        val rect = runCatching { result.getCursorRect(cursor) }.getOrNull() ?: return@LaunchedEffect
+        caretRequester.bringIntoView(rect)
+    }
     val caretColor = MaterialTheme.colorScheme.primary
     val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
     Box(modifier) {
@@ -840,6 +850,7 @@ private fun KeyboardTextView(
             onTextLayout = { layout = it },
             modifier = Modifier
                 .fillMaxWidth()
+                .bringIntoViewRequester(caretRequester)
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         layout?.let { buffer.moveCursor(it.getOffsetForPosition(offset)) }

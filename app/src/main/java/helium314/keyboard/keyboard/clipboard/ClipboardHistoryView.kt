@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.withStyledAttributes
+import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardActionListener
@@ -150,7 +151,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     private fun refreshClips() {
-        panelState.setClips(clipboardHistoryManager?.getHistoryEntries().orEmpty())
+        // no clipboard history on a locked device
+        panelState.setClips(if (isDeviceLocked(context)) emptyList() else clipboardHistoryManager?.getHistoryEntries().orEmpty())
     }
 
     override fun onClipboardHistoryChanged() {
@@ -392,6 +394,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
             }
             KeyCode.CAPS_LOCK -> switchTypingElement(KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCKED)
             KeyCode.SYMBOL -> switchTypingElement(KeyboardId.ELEMENT_SYMBOLS)
+            KeyCode.SYMBOL_ALPHA -> switchTypingElement(
+                if (typingElementId == KeyboardId.ELEMENT_SYMBOLS || typingElementId == KeyboardId.ELEMENT_SYMBOLS_SHIFTED)
+                    KeyboardId.ELEMENT_ALPHABET
+                else KeyboardId.ELEMENT_SYMBOLS
+            )
+            KeyCode.NUMPAD -> switchTypingElement(KeyboardId.ELEMENT_NUMPAD)
             KeyCode.ALPHA -> switchTypingElement(KeyboardId.ELEMENT_ALPHABET)
             KeyCode.ARROW_LEFT -> buffer.moveCursorBy(-1)
             KeyCode.ARROW_RIGHT -> buffer.moveCursorBy(1)
@@ -404,7 +412,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             else -> {
                 if (code < Constants.CODE_SPACE) return // any other function key: nothing sensible to do here
                 buffer.insert(String(Character.toChars(code)))
-                if (oneShotShift) {
+                if (oneShotShift && typingElementId == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
                     oneShotShift = false
                     switchTypingElement(KeyboardId.ELEMENT_ALPHABET)
                 }

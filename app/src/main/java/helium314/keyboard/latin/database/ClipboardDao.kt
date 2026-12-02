@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import helium314.keyboard.latin.ClipboardHistoryEntry
+import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 
@@ -96,6 +97,7 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     private fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String) {
+        if (ClipboardHistoryManager.cappedClipText(text) == null) return
         val cv = ContentValues(3)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         cv.put(COLUMN_PINNED, pinned)

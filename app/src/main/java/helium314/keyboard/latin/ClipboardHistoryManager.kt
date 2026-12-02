@@ -78,13 +78,13 @@ class ClipboardHistoryManager(
     }
 
     fun removeEntry(id: Long) {
-        clearPrimaryClipIfSame(clipboardDao?.get(id)?.text)
+        if (clearPrimaryClipIfSame(clipboardDao?.get(id)?.text)) removeClipboardSuggestion()
         clipboardDao?.deleteClip(id)
     }
 
     fun updateEntryText(id: Long, text: String) {
         val oldText = clipboardDao?.get(id)?.text
-        if (oldText != text) clearPrimaryClipIfSame(oldText)
+        if (oldText != text && clearPrimaryClipIfSame(oldText)) removeClipboardSuggestion()
         if (text.isEmpty()) clipboardDao?.deleteClip(id)
         else clipboardDao?.updateText(id, text)
     }
@@ -92,11 +92,13 @@ class ClipboardHistoryManager(
     /**
      * Clears the system clip when it has [text], as [clearHistory] does. Else [onCreate] reads the
      * clip again and adds the deleted or old text back to the history (R-11).
+     * Returns true when it cleared the clip.
      */
-    private fun clearPrimaryClipIfSame(text: String?) {
-        if (text == null) return
-        if (clipText(clipboardManager.primaryClip, skipSensitive = false)?.toString() != text) return
+    private fun clearPrimaryClipIfSame(text: String?): Boolean {
+        if (text == null) return false
+        if (clipText(clipboardManager.primaryClip, skipSensitive = false)?.toString() != text) return false
         ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
+        return true
     }
 
     /** Puts [text] back into the system clipboard, so other apps can paste it */
@@ -115,8 +117,10 @@ class ClipboardHistoryManager(
         clipboardDao?.listener = listener
     }
 
-    fun retrieveClipboardContent(): CharSequence =
-        clipText(clipboardManager.primaryClip, skipSensitive = false) ?: ""
+    fun retrieveClipboardContent(): CharSequence {
+        if (isDeviceLocked(latinIME)) return ""
+        return clipText(clipboardManager.primaryClip, skipSensitive = false) ?: ""
+    }
 
     /**
      * The clipboard text, or "" when the clip is not text or the app that wrote it marked it
@@ -127,11 +131,6 @@ class ClipboardHistoryManager(
     fun retrieveClipboardContentForAi(): CharSequence {
         if (isDeviceLocked(latinIME)) return ""
         return clipText(clipboardManager.primaryClip, skipSensitive = true) ?: ""
-    }
-
-    private fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean {
-        ClipboardManagerCompat.getClipSensitivity(description)?.let { return it }
-        return InputTypeUtils.isPasswordInputType(inputType)
     }
 
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
@@ -150,7 +149,7 @@ class ClipboardHistoryManager(
         // binder boundary, whereas getPrimaryClipDescription() does not — so for a clip older than
         // the recency window (the overwhelmingly common case) that copy was pure waste.
         val description = clipboardManager.primaryClipDescription ?: return null
-        if (!description.hasMimeType("text/*")) return null
+        if (!isTextClip(description)) return null
         if (System.currentTimeMillis() - ClipboardManagerCompat.getClipTimestamp(description) > RECENT_TIME_MILLIS) return null
         val clipData = clipboardManager.primaryClip ?: return null
         val content = clipText(clipData, skipSensitive = false) ?: return null
@@ -211,10 +210,18 @@ class ClipboardHistoryManager(
         fun clipText(clipData: ClipData?, skipSensitive: Boolean): CharSequence? {
             if (clipData == null || clipData.itemCount == 0) return null
             val description = clipData.description
-            if (description?.hasMimeType("text/*") == false) return null
+            if (description != null && !isTextClip(description)) return null
             if (skipSensitive && ClipboardManagerCompat.getClipSensitivity(description) == true) return null
             return cappedClipText(clipData.getItemAt(0)?.text)
         }
+
+        /** The clip is flagged sensitive, or the field is a password field. */
+        internal fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean =
+            ClipboardManagerCompat.getClipSensitivity(description) == true || InputTypeUtils.isPasswordInputType(inputType)
+
+        /** hasMimeType() throws on a null MIME type, which another app can put in its clip. */
+        private fun isTextClip(d: ClipDescription): Boolean =
+            (0 until d.mimeTypeCount).any { d.getMimeType(it)?.startsWith("text/") == true }
 
         /** [text], or null when it is empty or longer than [MAX_CLIP_TEXT_LENGTH]. */
         fun cappedClipText(text: CharSequence?): CharSequence? =

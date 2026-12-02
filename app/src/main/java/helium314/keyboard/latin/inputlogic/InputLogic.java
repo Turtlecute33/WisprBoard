@@ -793,10 +793,10 @@ public final class InputLogic {
                 mConnection.selectWord(inputTransaction.getSettingsValues().mSpacingAndPunctuations, currentKeyboardScript);
                 break;
             case KeyCode.CLIPBOARD_COPY:
-                mConnection.copyText(true);
+                mConnection.copyText(true, inputTransaction.getSettingsValues().mInputAttributes.mIsPasswordField);
                 break;
             case KeyCode.CLIPBOARD_COPY_ALL:
-                mConnection.copyText(false);
+                mConnection.copyText(false, inputTransaction.getSettingsValues().mInputAttributes.mIsPasswordField);
                 break;
             case KeyCode.CLIPBOARD_CLEAR_HISTORY:
                 mLatinIME.getClipboardHistoryManager().clearHistory();
@@ -812,7 +812,7 @@ public final class InputLogic {
                 break;
             case KeyCode.CLIPBOARD_CUT:
                 if (mConnection.hasSelection()) {
-                    mConnection.copyText(true);
+                    mConnection.copyText(true, inputTransaction.getSettingsValues().mInputAttributes.mIsPasswordField);
                     // fake delete keypress to remove the text
                     final Event backspaceEvent = Event.createSoftwareKeypressEvent(KeyCode.DELETE, 0,
                             event.getX(), event.getY(), event.isKeyRepeat());

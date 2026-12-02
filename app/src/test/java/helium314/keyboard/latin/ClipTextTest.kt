@@ -4,12 +4,16 @@ package helium314.keyboard.latin
 import android.content.ClipData
 import android.content.ClipDescription
 import android.net.Uri
+import android.text.InputType
 import android.os.PersistableBundle
 import helium314.keyboard.latin.ClipboardHistoryManager.Companion.MAX_CLIP_TEXT_LENGTH
 import helium314.keyboard.latin.ClipboardHistoryManager.Companion.cappedClipText
 import helium314.keyboard.latin.ClipboardHistoryManager.Companion.clipText
+import helium314.keyboard.latin.ClipboardHistoryManager.Companion.isClipSensitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -66,5 +70,28 @@ class ClipTextTest {
     @Test
     fun nullClipGivesNull() {
         assertNull(clipText(null, skipSensitive = false))
+    }
+
+    @Test
+    fun clipWithNullMimeTypeGivesNullWithoutThrowing() {
+        val clip = ClipData(ClipDescription(null, arrayOf<String?>(null)), ClipData.Item("sample"))
+        assertNull(clipText(clip, skipSensitive = false))
+    }
+
+    @Test
+    fun unflaggedClipIsSensitiveOnlyInAPasswordField() {
+        val description = ClipData.newPlainText(null, "sample").description
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(isClipSensitive(description, text or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertFalse(isClipSensitive(description, text))
+    }
+
+    @Test
+    fun flaggedClipIsSensitiveInAnyField() {
+        val description = ClipData.newPlainText(null, "sample").description
+        description.extras = PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+        assertTrue(isClipSensitive(description, InputType.TYPE_CLASS_TEXT))
     }
 }
