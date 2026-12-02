@@ -101,6 +101,8 @@ internal fun AiProvider.resetUnsupportedModels(prefs: SharedPreferences) {
         ?: Defaults.PREF_TEXT_FIX_MODEL
     val currentPolish = prefs.getString(Settings.PREF_VOICE_POLISH_MODEL, Defaults.PREF_VOICE_POLISH_MODEL)
         ?: Defaults.PREF_VOICE_POLISH_MODEL
+    val currentTranslate = prefs.getString(Settings.PREF_TRANSLATE_MODEL, Defaults.PREF_TRANSLATE_MODEL)
+        ?: Defaults.PREF_TRANSLATE_MODEL
     prefs.edit {
         if (!supportsVoiceSlug(currentVoice)) {
             putString(Settings.PREF_VOICE_MODEL, Defaults.PREF_VOICE_MODEL)
@@ -113,6 +115,9 @@ internal fun AiProvider.resetUnsupportedModels(prefs: SharedPreferences) {
         }
         if (!supportsTextFixSlug(currentPolish)) {
             putString(Settings.PREF_VOICE_POLISH_MODEL, Defaults.PREF_VOICE_POLISH_MODEL)
+        }
+        if (!supportsTextFixSlug(currentTranslate)) {
+            putString(Settings.PREF_TRANSLATE_MODEL, Defaults.PREF_TRANSLATE_MODEL)
         }
     }
 }

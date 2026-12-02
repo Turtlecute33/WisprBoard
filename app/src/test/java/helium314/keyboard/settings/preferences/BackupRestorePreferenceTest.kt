@@ -242,4 +242,28 @@ class BackupRestorePreferenceTest {
             parentDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun settingsSnapshotWithoutSectionHeadersIsRejected() {
+        assertFailsWith<IllegalArgumentException> { parseSettingsSnapshot(emptyList()) }
+        assertFailsWith<IllegalArgumentException> { parseSettingsSnapshot(listOf("garbage")) }
+    }
+
+    @Test
+    fun settingsSnapshotWithBomAndCrlfParses() {
+        val text = "\uFEFFboolean settings\r\n{\"a\":true}"
+        val snapshot = parseSettingsSnapshot(text.removePrefix("\uFEFF").lines())
+        assertEquals(true, snapshot.booleans["a"])
+    }
+
+    @Test
+    fun requireRestorableSizesChecksEntryAndTotalLimits() {
+        val entry = 32L * 1024L * 1024L
+        val total = 64L * 1024L * 1024L
+        requireRestorableSizes(listOf(entry, entry))
+        requireRestorableSizes(emptyList())
+        assertFailsWith<IllegalArgumentException> { requireRestorableSizes(listOf(entry + 1)) }
+        assertFailsWith<IllegalArgumentException> { requireRestorableSizes(listOf(entry, entry, 1L)) }
+        assertEquals(total, entry * 2)
+    }
 }

@@ -73,6 +73,8 @@ fun TextInputDialog(
         onNeutral = { onDismissRequest(); onNeutral() },
         modifier = modifier,
         title = title,
+        // A single-line field has a fixed height. A multi-line field scrolls by itself.
+        scrollContent = singleLine,
         content = {
             Column {
                 description?.let {

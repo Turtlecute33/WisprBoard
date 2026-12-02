@@ -103,6 +103,7 @@ internal fun AiFeatureEnableSwitch(
             title = { Text(stringResource(privacyTitle)) },
             content = { Text(stringResource(privacyMessage)) },
             confirmButtonText = stringResource(privacyConfirm),
+            scrollContent = true,
         )
     }
     SwitchPreference(

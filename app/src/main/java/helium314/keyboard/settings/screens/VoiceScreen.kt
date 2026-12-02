@@ -4,6 +4,7 @@ package helium314.keyboard.settings.screens
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -159,13 +160,15 @@ internal fun buildVoiceScreenItems(
     voiceAutoStop: Boolean = Defaults.PREF_VOICE_AUTO_STOP_SILENCE,
     autoPolishEnabled: Boolean = Defaults.PREF_VOICE_AUTO_POLISH_ENABLED,
     polishModel: String = Defaults.PREF_VOICE_POLISH_MODEL,
+    onDeviceSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ): List<Any?> {
     // Everything from the provider key down to auto-polish describes a network request. The
     // on-device engine makes none, so showing those rows would offer settings that cannot apply.
     val cloud = voiceInputEnabled && speechEngine == SpeechEngine.CLOUD
     return listOf(
         Settings.PREF_VOICE_INPUT_ENABLED,
-        if (voiceInputEnabled) Settings.PREF_VOICE_SPEECH_ENGINE else null,
+        // Below Android 12 the on-device engine cannot work. Keep the row if it is stored, as a way back.
+        if (voiceInputEnabled && (onDeviceSupported || speechEngine != SpeechEngine.CLOUD)) Settings.PREF_VOICE_SPEECH_ENGINE else null,
         if (cloud) Settings.PREF_AI_PROVIDER else null,
         if (cloud) provider.apiKeyPrefKey() else null,
         if (cloud && provider == AiProvider.OPENROUTER) Settings.PREF_OPENROUTER_ZDR_ENABLED else null,
@@ -258,6 +261,7 @@ fun createVoiceSettings(context: Context) = listOf(
                 title = { Text(stringResource(R.string.voice_enable_privacy_title)) },
                 content = { Text(stringResource(R.string.voice_enable_privacy_message)) },
                 confirmButtonText = stringResource(R.string.voice_enable_privacy_confirm),
+                scrollContent = true,
             )
         }
 

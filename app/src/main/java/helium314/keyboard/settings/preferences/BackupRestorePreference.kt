@@ -212,6 +212,7 @@ private fun backupLauncher(
         runBusy(busy, R.string.backup_in_progress) {
             try {
                 val backupPayload = collectBackupFiles(ctx)
+                requireRestorableSizes((backupPayload.files + backupPayload.protectedFiles).map { it.length() })
                 val apiKeys = if (withKeys) {
                     API_KEY_PREFS.associateWith { SecretStore.getApiKey(ctx, it, "") }.filterValues { it.isNotBlank() }
                 } else emptyMap()
@@ -296,7 +297,7 @@ private fun RestoreConfirmationDialog(
     onDismissRequest: () -> Unit,
     onRestore: (replaceApiKeys: Boolean) -> Unit,
 ) {
-    var replaceApiKeys by rememberSaveable { mutableStateOf(false) }
+    var replaceApiKeys by remember(staged) { mutableStateOf(false) }
     val items = remember(staged) {
         buildList {
             if (staged.prefs != null || staged.protectedPrefs != null || staged.hasOtherFiles) add(R.string.restore_item_settings)
@@ -328,6 +329,7 @@ private fun RestoreConfirmationDialog(
             }
         },
         confirmButtonText = stringResource(R.string.button_restore),
+        scrollContent = true,
     )
 }
 
@@ -413,9 +415,14 @@ private fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream
     out.write(settingsToJsonString(settings).toByteArray())
 }
 
+private val SETTINGS_SECTION_HEADERS = setOf(
+    "boolean settings", "int settings", "long settings", "float settings", "string settings", "string set settings"
+)
+
 internal fun parseSettingsSnapshot(list: List<String>): SettingsSnapshot {
     val i = list.iterator()
     try {
+        require(list.any { it in SETTINGS_SECTION_HEADERS })
         val booleans = mutableMapOf<String, Boolean>()
         val ints = mutableMapOf<String, Int>()
         val longs = mutableMapOf<String, Long>()
@@ -552,6 +559,13 @@ private data class StagedBackup(
     val hasOtherFiles: Boolean,
 )
 
+/** Throws if a restore would reject files of these sizes. */
+internal fun requireRestorableSizes(sizes: List<Long>) {
+    require(sizes.all { it <= MAX_RESTORE_ENTRY_BYTES } && sizes.sum() <= MAX_RESTORE_TOTAL_BYTES) {
+        "Backup is larger than a restore accepts"
+    }
+}
+
 private fun collectBackupFiles(ctx: android.content.Context): BackupFiles {
     val filesDir = ctx.filesDir ?: error("Files directory unavailable")
     val filesPrefix = filesDir.path + File.separator
@@ -562,10 +576,12 @@ private fun collectBackupFiles(ctx: android.content.Context): BackupFiles {
 
     val protectedFilesDir = DeviceProtectedUtils.getFilesDir(ctx)
     val protectedFilesPrefix = protectedFilesDir.path + File.separator
-    val protectedFiles = protectedFilesDir.walk().filter { file ->
-        val path = file.path.removePrefix(protectedFilesPrefix)
-        file.isFile && isAllowedBackupFile(path)
-    }.toList()
+    // Below Android 7 the two folders are the same folder. Do not list its files twice.
+    val protectedFiles = if (protectedFilesDir.canonicalPath == filesDir.canonicalPath) emptyList() else
+        protectedFilesDir.walk().filter { file ->
+            val path = file.path.removePrefix(protectedFilesPrefix)
+            file.isFile && isAllowedBackupFile(path)
+        }.toList()
     return BackupFiles(files, protectedFiles, filesPrefix, protectedFilesPrefix)
 }
 
@@ -606,10 +622,10 @@ private fun stageBackup(ctx: android.content.Context, inputStream: InputStream):
                         if (isLearnedWordsFile(entryName)) hasLearnedWords = true else hasOtherFiles = true
                     }
                     entryName == PREFS_FILE_NAME -> {
-                        prefsSnapshot = parseSettingsSnapshot(readTextCapped(zip, MAX_SNAPSHOT_BYTES).split("\n"))
+                        prefsSnapshot = parseSettingsSnapshot(readTextCapped(zip, MAX_SNAPSHOT_BYTES).removePrefix("\uFEFF").lines())
                     }
                     entryName == PROTECTED_PREFS_FILE_NAME -> {
-                        protectedPrefsSnapshot = parseSettingsSnapshot(readTextCapped(zip, MAX_SNAPSHOT_BYTES).split("\n"))
+                        protectedPrefsSnapshot = parseSettingsSnapshot(readTextCapped(zip, MAX_SNAPSHOT_BYTES).removePrefix("\uFEFF").lines())
                     }
                     entryName == PINNED_CLIPS_FILE_NAME -> {
                         pinnedClips = parsePinnedClips(readTextCapped(zip, MAX_RESTORE_ENTRY_BYTES.toInt()))
@@ -622,6 +638,8 @@ private fun stageBackup(ctx: android.content.Context, inputStream: InputStream):
                 entry = zip.nextEntry
             }
         }
+        require(prefsSnapshot != null || protectedPrefsSnapshot != null || hasLearnedWords || hasOtherFiles ||
+            pinnedClips.isNotEmpty() || apiKeys.isNotEmpty()) { "No backup data in this file" }
     } catch (t: Throwable) {
         stageRoot.deleteRecursively()
         throw t

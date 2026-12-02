@@ -190,6 +190,40 @@ class VoiceScreenLogicTest {
     }
 
     @Test
+    fun providerSwitchResetsAStaleTranslateModel() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("provider_switch_translate_test", Context.MODE_PRIVATE)
+        prefs.edit(commit = true) { clear(); putString(Settings.PREF_TRANSLATE_MODEL, "made-up/translate-model") }
+        AiProvider.PAYPERQ.resetUnsupportedModels(prefs)
+        assertEquals(Defaults.PREF_TRANSLATE_MODEL, prefs.getString(Settings.PREF_TRANSLATE_MODEL, null))
+
+        prefs.edit(commit = true) { putString(Settings.PREF_TRANSLATE_MODEL, MODEL_CUSTOM) }
+        AiProvider.PAYPERQ.resetUnsupportedModels(prefs)
+        assertEquals(MODEL_CUSTOM, prefs.getString(Settings.PREF_TRANSLATE_MODEL, null))
+
+        prefs.edit(commit = true) { putString(Settings.PREF_TRANSLATE_MODEL, Defaults.PREF_TRANSLATE_MODEL) }
+        AiProvider.PAYPERQ.resetUnsupportedModels(prefs)
+        assertEquals(Defaults.PREF_TRANSLATE_MODEL, prefs.getString(Settings.PREF_TRANSLATE_MODEL, null))
+    }
+
+    @Test
+    fun speechEngineRowIsHiddenWithoutOnDeviceSupportUnlessAnEngineIsStored() {
+        val unsupported = buildVoiceScreenItems(
+            voiceInputEnabled = true,
+            voiceModel = "custom",
+            onDeviceSupported = false,
+        )
+        val storedOnDevice = buildVoiceScreenItems(
+            voiceInputEnabled = true,
+            voiceModel = "custom",
+            speechEngine = SpeechEngine.ON_DEVICE,
+            onDeviceSupported = false,
+        )
+        assertFalse(Settings.PREF_VOICE_SPEECH_ENGINE in unsupported)
+        assertTrue(Settings.PREF_VOICE_SPEECH_ENGINE in storedOnDevice)
+    }
+
+    @Test
     fun voiceItemsShowAutoStopDurationOnlyWhenEnabled() {
         val autoStopOffItems = buildVoiceScreenItems(
             voiceInputEnabled = true,
