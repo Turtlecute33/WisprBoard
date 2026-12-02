@@ -366,7 +366,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
      * toolbar is expanded, which hides [suggestionsStrip] entirely.
      */
     private fun showOverlay(view: View) {
-        if (toolbarVisibleBeforeOverlay == null) toolbarVisibleBeforeOverlay = toolbarContainer.isVisible
+        // Not toolbarContainer.isVisible: on a locked device it is false, and the restore would
+        // then keep the toolbar hidden after the unlock.
+        if (toolbarVisibleBeforeOverlay == null) toolbarVisibleBeforeOverlay = toolbarWanted
         applyToolbarVisibility(false)
         pinnedKeys.isVisible = false // an unweighted sibling would squeeze the overlay off-screen
         attachExternalSuggestionView(view, false)
@@ -687,7 +689,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             showSourceDict(wordView)
             return true
         }
-        return showMoreSuggestions()
+        // Consume the long press when the bin shows. If not, the release picks the word.
+        return showMoreSuggestions() || showIcon
     }
 
     private fun showMoreSuggestions(): Boolean {
@@ -719,7 +722,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun removeSuggestion(wordView: TextView) {
-        val word = wordView.text.toString()
+        // Not wordView.text: the layout can shorten it with an ellipsis.
+        val index = wordView.tag as? Int ?: return
+        if (index >= suggestedWords.size()) return
+        val word = suggestedWords.getInfo(index).word
         listener.removeSuggestion(word)
         moreSuggestionsView.dismissPopupKeysPanel()
         // show suggestions, but without the removed word

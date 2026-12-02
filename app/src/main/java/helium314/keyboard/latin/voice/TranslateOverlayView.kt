@@ -70,7 +70,6 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
             textSize = 12f
             maxLines = 1
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-            visibility = View.GONE
         }
         languageRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
@@ -98,7 +97,6 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
 
         addView(pulseView)
         addView(statusText)
-        addView(sourceLabel)
         addView(languageScroller)
         addView(retryButton)
         addView(cancelButton)
@@ -112,7 +110,8 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
         applyPillColors(retryButton, primary = true)
         applyPillColors(cancelButton, primary = false)
         for (i in 0 until languageRow.childCount) {
-            (languageRow.getChildAt(i) as? TextView)?.let { applyPillColors(it, primary = true) }
+            val child = languageRow.getChildAt(i)
+            if (child !== sourceLabel) (child as? TextView)?.let { applyPillColors(it, primary = true) }
         }
     }
 
@@ -123,6 +122,9 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
     fun showLanguages(languages: List<String>, fromClipboard: Boolean) {
         stopPulse()
         languageRow.removeAllViews()
+        // The label is in the scrolling row. As a fixed sibling it took the width of the chips
+        // at a large font size.
+        if (fromClipboard) languageRow.addView(sourceLabel)
         for (language in languages) {
             val pill = makePill(language, primary = true) { onLanguageClick?.invoke(language) }
             applyPillColors(pill, primary = true)
@@ -130,7 +132,6 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
         }
         languageScroller.scrollTo(0, 0)
         statusText.visibility = View.GONE
-        sourceLabel.visibility = if (fromClipboard) View.VISIBLE else View.GONE
         languageScroller.visibility = View.VISIBLE
         retryButton.visibility = View.GONE
         cancelButton.visibility = View.VISIBLE
@@ -145,7 +146,6 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
         pulseView.visibility = View.VISIBLE
         pulseView.resetToIdlePulse()
         statusText.visibility = View.VISIBLE
-        sourceLabel.visibility = View.GONE
         languageScroller.visibility = View.GONE
         retryButton.visibility = View.GONE
         cancelButton.visibility = View.VISIBLE
@@ -162,7 +162,6 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
         stopPulse()
         statusText.text = message
         statusText.visibility = View.VISIBLE
-        sourceLabel.visibility = View.GONE
         languageScroller.visibility = View.GONE
         retryButton.visibility = if (canRetry) View.VISIBLE else View.GONE
         cancelButton.visibility = View.VISIBLE
@@ -190,6 +189,8 @@ class TranslateOverlayView(context: Context) : LinearLayout(context) {
             isClickable = true
             isFocusable = true
             isAllCaps = false
+            // The click handler plays the keyboard feedback. No second system click sound.
+            isSoundEffectsEnabled = false
             maxLines = 1
             minHeight = dp(48)
             minWidth = dp(56)

@@ -111,6 +111,8 @@ class TextFixOverlayView(context: Context) : LinearLayout(context) {
             isClickable = true
             isFocusable = true
             isAllCaps = false
+            // The click handler plays the keyboard feedback. No second system click sound.
+            isSoundEffectsEnabled = false
             minHeight = dp(48)
             minWidth = dp(64)
             val bg = GradientDrawable().apply {
@@ -160,6 +162,8 @@ class TextFixOverlayView(context: Context) : LinearLayout(context) {
         colorButtons(replace, discard)
         val background = Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND) or 0xFF000000.toInt()
         val newPanel = TextFixPanelView(context, text, keyboardArea.height, textColor, background, discard, replace)
+        // The keyboard area is always LTR. The panel follows the strip, so the buttons keep their side.
+        newPanel.layoutDirection = layoutDirection
         keyboardArea.addView(newPanel)
         panel = newPanel
     }
@@ -180,7 +184,8 @@ class TextFixOverlayView(context: Context) : LinearLayout(context) {
         pulseView.resetToIdlePulse()
         statusText.visibility = View.VISIBLE
         resultText.visibility = View.GONE
-        replaceButton.visibility = View.GONE
+        // INVISIBLE keeps the slot. Replace must not appear in the place of Discard.
+        replaceButton.visibility = View.INVISIBLE
         discardButton.visibility = View.VISIBLE
         announceForAccessibility(statusText.text)
     }

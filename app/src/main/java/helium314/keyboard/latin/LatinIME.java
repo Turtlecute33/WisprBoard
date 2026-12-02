@@ -702,16 +702,17 @@ public class LatinIME extends InputMethodService implements
                         new kotlin.Pair<>(mVoiceInputManager.getCurrentAmplitude(),
                             mVoiceInputManager.getCurrentDurationMs()));
                     mSuggestionStripView.showRecordingOverlay();
-                } else {
-                    mKeyboardSwitcher.showToast(R.string.voice_recording, true);
                 }
+                // The strip can exist and be hidden (emoji keyboard). Then the overlay is not
+                // visible, and the toast is the only sign that the microphone is on.
+                if (!isSuggestionStripShown()) mKeyboardSwitcher.showToast(R.string.voice_recording, true);
             }
 
             @Override
             public void onTranscribing() {
                 if (isVoiceHapticEnabled()) AudioAndHapticFeedbackManager.getInstance().vibrate(15L);
                 if (mSuggestionStripView != null) mSuggestionStripView.showTranscribingOverlay();
-                else mKeyboardSwitcher.showToast(R.string.voice_transcribing, true);
+                if (!isSuggestionStripShown()) mKeyboardSwitcher.showToast(R.string.voice_transcribing, true);
             }
 
             @Override
@@ -790,7 +791,9 @@ public class LatinIME extends InputMethodService implements
             @Override
             public Locale getLocaleHint() {
                 try {
-                    return mRichImm.getCurrentSubtypeLocale();
+                    final Locale locale = mRichImm.getCurrentSubtypeLocale();
+                    // "zz" is the No language layout, not a spoken language. Recognizers reject it.
+                    return SubtypeLocaleUtils.NO_LANGUAGE.equals(locale.getLanguage()) ? null : locale;
                 } catch (Exception e) {
                     return null;
                 }
@@ -882,6 +885,9 @@ public class LatinIME extends InputMethodService implements
                 // few seconds later so it doesn't linger after they move on.
                 if (!isSuggestionStripShown()) {
                     mKeyboardSwitcher.showToast(message, false);
+                    // Remove the working overlay from the hidden strip. If it stays, it blocks the
+                    // suggestions when the strip shows again.
+                    clearPendingTextFixState();
                 } else {
                     mSuggestionStripView.showTextFixError(message);
                     final SuggestionStripView strip = mSuggestionStripView;
@@ -1128,11 +1134,16 @@ public class LatinIME extends InputMethodService implements
     /** The AI reply is trimmed, so put back the edge whitespace of the replaced selection. */
     private static String keepEdgeWhitespace(@NonNull final String original, @NonNull final String result) {
         int start = 0;
-        while (start < original.length() && Character.isWhitespace(original.charAt(start))) start++;
+        while (start < original.length() && isEdgeSpace(original.charAt(start))) start++;
         if (start == original.length()) return result;
         int end = original.length();
-        while (Character.isWhitespace(original.charAt(end - 1))) end--;
+        while (isEdgeSpace(original.charAt(end - 1))) end--;
         return original.substring(0, start) + result + original.substring(end);
+    }
+
+    /** The same test as Kotlin trim(), which also removes no-break spaces. */
+    private static boolean isEdgeSpace(final char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 
     /**
@@ -1691,11 +1702,13 @@ public class LatinIME extends InputMethodService implements
         // user was still looking at. Keeping it is safe because commitTextFixReplacement re-checks
         // that the selection still matches before replacing anything.
         if (isDifferentTextField) {
+            final boolean aiRequestWasRunning = isAiRequestRunning();
             clearPendingTextFixState();
             // restartInput() to a new field does not call onFinishInput, so drop Translate and
             // stop the microphone here too (R-18).
             clearPendingTranslateState();
             cancelVoiceRecordingIfCapturing();
+            noticeAiRequestCancelled(aiRequestWasRunning);
         }
 
         StatsUtils.onStartInputView(editorInfo.inputType,
@@ -1825,6 +1838,7 @@ public class LatinIME extends InputMethodService implements
             mainKeyboardView.closing();
         }
         clearNavigationBarColor();
+        cancelResumeAfterOverlayRemoval();
     }
 
     void onFinishInputInternal() {
@@ -1839,6 +1853,7 @@ public class LatinIME extends InputMethodService implements
         cancelVoiceRecordingIfCapturing();
         clearPendingTextFixState();
         clearPendingTranslateState();
+        cancelResumeAfterOverlayRemoval();
         noticeAiRequestCancelled(aiRequestWasRunning);
         mDictionaryFacilitator.onFinishInput();
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1886,6 +1901,16 @@ public class LatinIME extends InputMethodService implements
         // Should do the following in onFinishInputInternal but until JB MR2 it's not called :(
         mInputLogic.finishInput();
         mKeyboardActionListener.resetMetaState();
+        cancelResumeAfterOverlayRemoval();
+    }
+
+    /**
+     * The removal of an AI overlay posts a resume of suggestions. After a hide it would run on a
+     * hidden keyboard and could set a composing region in the editor. The next start of the input
+     * view posts its own resume.
+     */
+    private void cancelResumeAfterOverlayRemoval() {
+        mHandler.cancelResumeSuggestions();
     }
 
     protected void deallocateMemory() {
@@ -2167,7 +2192,8 @@ public class LatinIME extends InputMethodService implements
     @RequiresApi(api = Build.VERSION_CODES.R)
     public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response) {
         Log.d(TAG,"onInlineSuggestionsResponse called");
-        if (Settings.getValues().mSuggestionStripHiddenPerUserSettings) {
+        // There is no strip view during emoji search.
+        if (Settings.getValues().mSuggestionStripHiddenPerUserSettings || !hasSuggestionStripView()) {
             return false;
         }
 
@@ -2309,8 +2335,8 @@ public class LatinIME extends InputMethodService implements
             onTranslateKeyPressed();
             return;
         }
-        // No clipboard history and no paste on a locked device. This also covers custom layouts
-        // with a clipboard key.
+        // No clipboard history on a locked device. This also covers custom layouts with a
+        // clipboard key. A paste key is refused in ClipboardHistoryManager.retrieveClipboardContent.
         if (event.getKeyCode() == KeyCode.CLIPBOARD && IsLockedCompatKt.isDeviceLocked(this)) return;
         releaseAiOverlayIfEditingText(event);
         final InputTransaction completeInputTransaction =
@@ -2346,11 +2372,14 @@ public class LatinIME extends InputMethodService implements
      * Guarded rather than unconditional: {@code clearPending*State()} also calls
      * {@code manager.cancel()}, so calling it blindly here aborted a Text Fix or Translate request
      * the user had already paid for, reporting only {@code onFinished()} — no result, no error, no
-     * clipboard rescue. In the two guarded states both managers are IDLE, so the cancel inside is
-     * a no-op and only the on-screen proposal is taken down.
+     * clipboard rescue. In the guarded states (a proposal, an open Translate menu, or an error
+     * overlay that waits for its hide) both managers are IDLE, so the cancel inside is a no-op and
+     * only the overlay is taken down.
      */
     private void releaseAiOverlaysForCommittedText() {
-        if (mPendingTextFixProposed == null && !mTranslateMenuOpen) return;
+        if (mPendingTextFixProposed == null && !mTranslateMenuOpen
+                && mTextFixErrorOverlayHideRunnable == null
+                && mTranslateErrorOverlayHideRunnable == null) return;
         clearPendingTextFixState();
         clearPendingTranslateState();
         // Closing the overlay posts a resume of suggestions. It would run after this input and
@@ -2384,6 +2413,12 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        // A glide is typing input too. Like a key press, it only stops the dictation. The batch
+        // input is not started, so the updates and the end of this glide do nothing.
+        if (isVoiceRecording()) {
+            stopVoiceRecording();
+            return;
+        }
         releaseAiOverlaysForCommittedText();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());

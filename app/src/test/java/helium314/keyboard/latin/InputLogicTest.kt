@@ -41,6 +41,7 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -324,6 +325,18 @@ class InputLogicTest {
         input('.')
         input('c')
         assertEquals("", composingText)
+    }
+
+    @Test fun sameFirefoxFieldIsTheSameInputType() {
+        // The input type of a Firefox web field is adjusted. A restart of the same field must not
+        // look like a field change.
+        for (type in listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT,
+        )) {
+            val ei = EditorInfo().apply { packageName = "org.mozilla.firefox"; inputType = type }
+            assertTrue(InputAttributes(ei, false, "x").isSameInputType(ei))
+        }
     }
 
     @Test fun `don't select whole thing as composing word if URL detection disabled`() {

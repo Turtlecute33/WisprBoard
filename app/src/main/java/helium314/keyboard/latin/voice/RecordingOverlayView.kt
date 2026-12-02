@@ -72,8 +72,9 @@ class RecordingOverlayView(context: Context) : LinearLayout(context) {
             debounceClick(::lastStopClickMs) {
                 // Finalizing the WAV takes a moment, and until it lands showTranscribing() has not
                 // run yet. Leaving Stop on screen through that window made a second tap look
-                // ignored, because stopRecording() is already a no-op by then.
-                stopButton.visibility = View.GONE
+                // ignored, because stopRecording() is already a no-op by then. INVISIBLE, not GONE:
+                // Cancel must not move under the second tap of a double tap.
+                stopButton.visibility = View.INVISIBLE
                 onStopClick?.invoke()
             }
         }
@@ -146,7 +147,7 @@ class RecordingOverlayView(context: Context) : LinearLayout(context) {
         meterView.visibility = View.VISIBLE
         meterView.resetToIdlePulse()
         timerText.visibility = View.GONE
-        stopButton.visibility = View.GONE
+        stopButton.visibility = View.INVISIBLE // keeps Cancel in its place
         // Cancel remains visible so the user can abort the upload.
         cancelButton.visibility = View.VISIBLE
         stopTicking()
