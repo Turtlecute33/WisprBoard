@@ -2,6 +2,8 @@
 package helium314.keyboard.latin.utils
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.KeyboardId
@@ -157,7 +159,7 @@ object LayoutUtilsCustom {
         fun remove(type: LayoutType, name: String) {
             val message = "removing custom layout ${getDisplayName(name)} / $name without file"
             if (DebugFlags.DEBUG_ENABLED)
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
             Log.w(TAG, message)
             SubtypeSettings.onRenameLayout(type, name, null, context)
         }

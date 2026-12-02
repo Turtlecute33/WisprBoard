@@ -25,24 +25,28 @@ class App : Application() {
 
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { // do some uncritical work in background for faster startup
-            SupportedEmojis.load(this@App)
-            LayoutUtilsCustom.removeMissingLayouts(this@App)
-            SecretStore.removeLegacyFile(this@App)
-            // Load the vault key so the first voice/text-fix request doesn't pay this cost on the
-            // IME main thread. Only when an AI feature is on: AI is off by default.
-            val prefs = prefs()
-            if (prefs.getBoolean(Settings.PREF_VOICE_INPUT_ENABLED, Defaults.PREF_VOICE_INPUT_ENABLED)
-                || prefs.getBoolean(Settings.PREF_TEXT_FIX_ENABLED, Defaults.PREF_TEXT_FIX_ENABLED)
-                || prefs.getBoolean(Settings.PREF_TEXT_FIX_2_ENABLED, Defaults.PREF_TEXT_FIX_2_ENABLED)
-                || prefs.getBoolean(Settings.PREF_TRANSLATE_ENABLED, Defaults.PREF_TRANSLATE_ENABLED)
-            ) SecretStore.warmUp(this@App)
-            val packageInfo = packageManager.getPackageInfo(packageName, 0)
-            @Suppress("DEPRECATION")
-            Log.i(
-                "startup", "Starting ${applicationInfo.processName} version ${packageInfo.versionName} (${
-                    packageInfo.versionCode
-                }) on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
-            )
+            try {
+                SupportedEmojis.load(this@App)
+                LayoutUtilsCustom.removeMissingLayouts(this@App)
+                SecretStore.removeLegacyFile(this@App)
+                // Load the vault key so the first voice/text-fix request doesn't pay this cost on the
+                // IME main thread. Only when an AI feature is on: AI is off by default.
+                val prefs = prefs()
+                if (prefs.getBoolean(Settings.PREF_VOICE_INPUT_ENABLED, Defaults.PREF_VOICE_INPUT_ENABLED)
+                    || prefs.getBoolean(Settings.PREF_TEXT_FIX_ENABLED, Defaults.PREF_TEXT_FIX_ENABLED)
+                    || prefs.getBoolean(Settings.PREF_TEXT_FIX_2_ENABLED, Defaults.PREF_TEXT_FIX_2_ENABLED)
+                    || prefs.getBoolean(Settings.PREF_TRANSLATE_ENABLED, Defaults.PREF_TRANSLATE_ENABLED)
+                ) SecretStore.warmUp(this@App)
+                val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                @Suppress("DEPRECATION")
+                Log.i(
+                    "startup", "Starting ${applicationInfo.processName} version ${packageInfo.versionName} (${
+                        packageInfo.versionCode
+                    }) on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+                )
+            } catch (e: Exception) {
+                Log.w("startup", "background startup work failed: ${e.javaClass.simpleName}")
+            }
         }
 
         RichInputMethodManager.init(this)

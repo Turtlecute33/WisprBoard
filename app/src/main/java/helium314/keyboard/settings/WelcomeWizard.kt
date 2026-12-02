@@ -120,7 +120,7 @@ fun WelcomeWizard(
     fun determineStep(): Int = when {
         !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> welcomeStep
         !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm) -> switchStep
-        isAiProviderReady() || aiSetupSkipped -> doneStep
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.N || isAiProviderReady() || aiSetupSkipped -> doneStep
         else -> providerStep
     }
 
@@ -207,7 +207,7 @@ fun WelcomeWizard(
     val infoContainerColor = MaterialTheme.colorScheme.primaryContainer
     val infoContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     val textColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_action))
-    val textColorDim = textColor.copy(alpha = 0.55f)
+    val textColorDim = MaterialTheme.colorScheme.onSurfaceVariant
     val titleColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_title))
     val appName = stringResource(ctx.applicationInfo.labelRes)
     @Composable fun bigText() {

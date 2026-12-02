@@ -54,10 +54,11 @@ private class CrashReportExceptionHandler(val appContext: Context) : Thread.Unca
     }
 
     override fun uncaughtException(t: Thread, e: Throwable) {
-        val stackTrace = StringWriter()
+        try {
+            val stackTrace = StringWriter()
 
-        e.printStackTrace(PrintWriter(stackTrace))
-        writeCrashReportToFile("""
+            e.printStackTrace(PrintWriter(stackTrace))
+            writeCrashReportToFile("""
 Thread: ${t.name}
 App version: ${BuildConfig.VERSION_NAME}
 Device: ${Build.BRAND} ${Build.DEVICE}, Android ${Build.VERSION.RELEASE}
@@ -67,7 +68,11 @@ $stackTrace
 Last log:
 ${Log.getLogForExport(100).joinToString("\n")}
 """)
-        defaultUncaughtExceptionHandler!!.uncaughtException(t, e)
+        } catch (_: Throwable) {
+            // the report is best effort
+        } finally {
+            defaultUncaughtExceptionHandler?.uncaughtException(t, e)
+        }
     }
 
     private fun writeCrashReportToFile(text: String) {

@@ -60,6 +60,7 @@ fun NewDictionaryDialog(
         )
         val locales = SubtypeSettings.getAvailableSubtypeLocales()
             .filter { it.script() == dictLocale.script() || it.script() == mainLocale?.script() }
+            .ifEmpty { SubtypeSettings.getAvailableSubtypeLocales() }
             .sortedWith(comparer)
         var locale by remember {
             mutableStateOf(mainLocale
@@ -126,13 +127,17 @@ fun NewDictionaryDialog(
 /** The dictionary type from the file header becomes part of a file name, so it must not hold a path. */
 internal fun isSafeDictType(type: String) = '/' !in type && '\u0000' !in type
 
+/** The locale string comes from the file and can be malformed, which makes constructLocale throw. */
+internal fun headerLocaleOrNull(localeString: String): Locale? = runCatching { localeString.constructLocale() }.getOrNull()
+
 private fun checkDict(file: File): Pair<Int?, DictionaryHeader?> {
     val newHeader = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file)
         ?: return R.string.dictionary_file_error to null
     if (!isSafeDictType(newHeader.mIdString.substringBefore(":")))
         return R.string.dictionary_file_error to null
 
-    val locale = newHeader.mLocaleString.constructLocale()
+    val locale = headerLocaleOrNull(newHeader.mLocaleString)
+        ?: return R.string.dictionary_file_error to null
     val dict = ReadOnlyBinaryDictionary(file.absolutePath, 0, file.length(), false, locale, "test")
     if (!dict.isValidDictionary) {
         dict.close()

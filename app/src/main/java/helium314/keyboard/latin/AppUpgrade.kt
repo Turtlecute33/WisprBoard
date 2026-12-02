@@ -148,6 +148,7 @@ private object AppUpgrade {
                     val split = it.split(":").toMutableList()
                     if (split.size < 2) return@mapNotNull null // should never happen
                     val oldName = split[1]
+                    if ('/' in oldName || '\\' in oldName) return@mapNotNull null // a layout name has no path
                     val newName = oldName.substringBeforeLast(".") + "."
                     if (oldName == newName) return@mapNotNull split.joinToString(":") // should never happen
                     val oldFile = getCustomLayoutFile(oldName, context)
@@ -635,9 +636,17 @@ private object AppUpgrade {
         }
         // 6.1.0 to 7.7.0 named the learned-words folders with a short R8 class name. Later
         // releases cannot read them, and "delete learned words" did not find them (R-12).
-        if (oldVersion <= 7700) {
+        // Releases 7.7.1 to 7.17.3 skipped this step.
+        if (oldVersion <= 8036) {
             DeviceProtectedUtils.getFilesDir(context).listFiles()?.forEach {
                 if (isOrphanedLearnedWordsDict(it.name)) it.deleteRecursively()
+            }
+        }
+        // Up to 7.12.2 the crash reports were in the external files dir, which other apps with the
+        // storage permission can read on Android 9 and lower. 7.13.0 did not delete them.
+        if (oldVersion in 1..8036) {
+            context.getExternalFilesDir(null)?.listFiles()?.forEach {
+                if (it.isFile && it.name.startsWith("crash_report")) it.delete()
             }
         }
         upgradeToolbarPrefs(prefs)

@@ -72,10 +72,12 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private val cachedDictionaryFile by lazy { File(this.cacheDir.path + File.separator + "temp_dict") }
     private val crashReportFiles = MutableStateFlow<List<File>>(emptyList())
     private var paused = true
+    private var dictImportHandled = false
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dictImportHandled = savedInstanceState?.getBoolean(KEY_DICT_IMPORT_HANDLED) ?: false
         if (Settings.getValues() == null) {
             val inputAttributes = InputAttributes(EditorInfo(), false, packageName)
             Settings.getInstance().loadSettings(this, resources.configuration.locale(), inputAttributes)
@@ -155,12 +157,16 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     }
                     if (dictUri != null) {
                         NewDictionaryDialog(
-                            onDismissRequest = { dictUriFlow.value = null },
+                            onDismissRequest = {
+                                dictImportHandled = true
+                                dictUriFlow.value = null
+                            },
                             cachedFile = cachedDictionaryFile,
                             mainLocale = null
                         )
                     } else if (dictImportError) {
                         InfoDialog(stringResource(R.string.file_read_error)) {
+                            dictImportHandled = true
                             dictImportErrorFlow.value = false
                         }
                     }
@@ -168,7 +174,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
             }
         }
 
-        if (intent?.action == Intent.ACTION_VIEW) {
+        if (!dictImportHandled && intent?.action == Intent.ACTION_VIEW) {
             intent?.data?.let {
                 val uri = it
                 ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
@@ -189,6 +195,11 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         }
 
         enableEdgeToEdge()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DICT_IMPORT_HANDLED, dictImportHandled)
     }
 
     override fun onStart() {
@@ -224,12 +235,12 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private fun findCrashReports(onlyUnprotected: Boolean): List<File> {
         val unprotected = DeviceProtectedUtils.getFilesDir(this)?.listFiles().orEmpty()
         if (onlyUnprotected)
-            return unprotected.filter { it.name.startsWith("crash_report") }
+            return unprotected.filter { it.isFile && it.name.startsWith("crash_report") }
 
         // the external files dir holds reports from older versions
         val allFiles = crashReportDir(this).listFiles().orEmpty().toList() +
             getExternalFilesDir(null)?.listFiles().orEmpty() + unprotected
-        return allFiles.filter { it.name.startsWith("crash_report") }
+        return allFiles.filter { it.isFile && it.name.startsWith("crash_report") }
     }
 
     private fun saveCrashReports(uri: Uri) {
@@ -263,6 +274,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
 
         var forceNight: Boolean? = null
         var forceTheme: String? = null
+        private const val KEY_DICT_IMPORT_HANDLED = "dict_import_handled"
     }
 
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {

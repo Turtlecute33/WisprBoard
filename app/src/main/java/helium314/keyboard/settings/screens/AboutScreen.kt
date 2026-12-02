@@ -111,7 +111,7 @@ fun createAboutSettings(context: Context) = listOf(
                 val intent = Intent()
                 intent.data = Links.LICENSE.toUri()
                 intent.action = Intent.ACTION_VIEW
-                ctx.startActivity(intent)
+                runCatching { ctx.startActivity(intent) }
             },
             icon = R.drawable.ic_settings_about_license
         )
@@ -149,7 +149,7 @@ fun createAboutSettings(context: Context) = listOf(
                 val intent = Intent()
                 intent.data = Links.WIKI_URL.toUri()
                 intent.action = Intent.ACTION_VIEW
-                ctx.startActivity(intent)
+                runCatching { ctx.startActivity(intent) }
             },
             icon = R.drawable.ic_settings_about_wiki
         )
@@ -163,7 +163,7 @@ fun createAboutSettings(context: Context) = listOf(
                 val intent = Intent()
                 intent.data = Links.GITHUB.toUri()
                 intent.action = Intent.ACTION_VIEW
-                ctx.startActivity(intent)
+                runCatching { ctx.startActivity(intent) }
             },
             icon = R.drawable.ic_settings_about_github
         )
