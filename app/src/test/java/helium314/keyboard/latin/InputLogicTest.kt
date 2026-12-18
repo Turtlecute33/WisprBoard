@@ -1175,3 +1175,18 @@ class ShadowFacilitator2 {
         var lastAddedWord = ""
     }
 }
+
+// The fake text field of this file, for TypingBenchmark.
+internal val fakeEditorText get() = text
+internal val fakeEditorMessages get() = messages
+internal val fakeEditorDelayedMessages get() = delayedMessages
+internal fun clearFakeEditor(inputType: Int) {
+    text = ""
+    batchEdit = 0
+    selectionStart = 0
+    selectionEnd = 0
+    composingStart = -1
+    composingEnd = -1
+    currentInputType = inputType
+    currentScript = ScriptUtils.SCRIPT_LATIN
+}
