@@ -328,6 +328,12 @@
     <string name="timestamp_description">You can add the timestamp key using a custom layout with \'timestamp\' key, or key code -10043</string>
     <!-- Preferences item for choosing secondary language -->
     <string name="secondary_locale">Multilingual typing</string>
+    <!-- Summary of the multilingual typing entry when no languages are typed together -->
+    <string name="multilingual_summary">Type in two or more languages at the same time</string>
+    <!-- Explanation in the multilingual typing dialog -->
+    <string name="multilingual_message">The keyboard gives suggestions and corrections in all selected languages, with no language switch. The separate keyboards of the selected languages are turned off.</string>
+    <!-- Title of the main language selection in the multilingual typing dialog -->
+    <string name="multilingual_main_language">Main language (layout and space bar)</string>
     <!-- Clarification which locales are available for multilingual typing -->
     <string name="locales_with_dict">Languages with dictionaries</string>
     <!-- Preferences item for loading an external gesture typing library -->

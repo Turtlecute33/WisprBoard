@@ -8,7 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,16 +40,23 @@ import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSub
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.MissingDictionaryDialog
+import helium314.keyboard.latin.utils.ScriptUtils.script
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils.displayName
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.getActivity
+import helium314.keyboard.latin.utils.getDictionaryLocales
+import helium314.keyboard.latin.utils.getSecondaryLocales
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.latin.utils.Theme
+import helium314.keyboard.settings.WithSmallTitle
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.latin.utils.previewDark
 import java.util.Locale
@@ -60,6 +71,14 @@ fun LanguageScreen(
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val sortedSubtypes = remember(b?.value) { getSortedSubtypes(ctx) }
     val enabledSubtypes = SubtypeSettings.getEnabledSubtypes()
+    val resources = LocalResources.current
+    // the languages that are typed together, one line for each multilingual keyboard
+    val combined = remember(b?.value) {
+        SubtypeSettings.getEnabledSubtypes(true).mapNotNull { subtype ->
+            val secondary = getSecondaryLocales(subtype.extraValue).ifEmpty { return@mapNotNull null }
+            (listOf(subtype.locale()) + secondary).joinToString(" + ") { it.localizedDisplayName(resources) }
+        }.joinToString("\n")
+    }
     SearchScreen(
         onClickBack = onClickBack,
         title = {
@@ -73,18 +92,97 @@ fun LanguageScreen(
             }
         },
         filteredItems = { term ->
-            sortedSubtypes.filter { subtype ->
+            val subtypes = sortedSubtypes.filter { subtype ->
                 subtype.displayName().replace("(", "")
                     .splitOnWhitespace().any { it.startsWith(term, true) }
             }
+            // null is the multilingual typing row, the first row when there is no search
+            if (term.isBlank()) listOf(null) + subtypes else subtypes
         },
-        itemContent = { SubtypeRow(it, it in enabledSubtypes) }
+        itemContent = { if (it == null) MultilingualRow(combined) else SubtypeRow(it, it in enabledSubtypes) }
+    )
+}
+
+/** The entry to multilingual typing: shows the languages that are typed together and opens the dialog. */
+@Composable
+private fun MultilingualRow(combined: String) {
+    var showDialog by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showDialog = true }
+            .padding(vertical = 12.dp, horizontal = 16.dp)
+    ) {
+        Text(stringResource(R.string.secondary_locale), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = combined.ifEmpty { stringResource(R.string.multilingual_summary) },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (showDialog)
+        MultilingualDialog { showDialog = false }
+}
+
+/** Selects the main language and the languages that are typed together with it. */
+@Composable
+private fun MultilingualDialog(onDismissRequest: () -> Unit) {
+    val ctx = LocalContext.current
+    val resources = LocalResources.current
+    val enabled = remember { SubtypeSettings.getEnabledSubtypes(true).toList() }
+    var main by remember { mutableStateOf(SubtypeSettings.getSelectedSubtype(ctx.prefs())) }
+    val dictionaryLocales = remember { getDictionaryLocales(ctx) }
+    val enabledLocales = remember { enabled.map { it.locale() } + SubtypeSettings.getSystemLocales() }
+    // languages that the user has come first
+    val available = remember(main) {
+        dictionaryLocales.filter { it != main.locale() && it.script() == main.locale().script() }
+            .sortedWith(compareBy({ it !in enabledLocales }, { it.localizedDisplayName(resources) }))
+    }
+    var selected by remember(main) { mutableStateOf(getSecondaryLocales(main.extraValue).toSet()) }
+    ThreeButtonAlertDialog(
+        onDismissRequest = onDismissRequest,
+        onConfirmed = { SubtypeUtilsAdditional.setSecondaryLocales(ctx, main, available.filter { it in selected }) },
+        title = { Text(stringResource(R.string.secondary_locale)) },
+        content = {
+            Column {
+                Text(
+                    text = stringResource(R.string.multilingual_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                WithSmallTitle(stringResource(R.string.multilingual_main_language)) {
+                    DropDownField(
+                        items = enabled,
+                        selectedItem = main,
+                        onSelected = { main = it },
+                    ) { Text(it.displayName()) }
+                }
+                LazyColumn {
+                    items(available) { locale ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clickable { selected = if (locale in selected) selected - locale else selected + locale }
+                                .padding(horizontal = 8.dp)
+                                .heightIn(min = 40.dp)
+                        ) {
+                            Text(locale.localizedDisplayName(resources), modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = locale in selected,
+                                onCheckedChange = { selected = if (it) selected + locale else selected - locale }
+                            )
+                        }
+                    }
+                }
+            }
+        },
     )
 }
 
 @Composable
 private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -99,7 +197,7 @@ private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
             Text(subtype.displayName(), style = MaterialTheme.typography.bodyLarge)
             val description = if (SubtypeSettings.isAdditionalSubtype(subtype)) {
                 val secondaryLocales = subtype.getExtraValueOf(ExtraValue.SECONDARY_LOCALES)?.split(Separators.KV)
-                    ?.joinToString(", ") { it.constructLocale().localizedDisplayName(ctx.resources) }
+                    ?.joinToString(", ") { it.constructLocale().localizedDisplayName(resources) }
                 stringResource(R.string.custom_subtype) + (secondaryLocales?.let { "\n$it" } ?: "")
             } else null
             if (description != null)

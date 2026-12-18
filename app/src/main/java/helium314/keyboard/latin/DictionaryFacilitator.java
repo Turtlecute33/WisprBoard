@@ -86,6 +86,9 @@ public interface DictionaryFacilitator {
     /** the most "trusted" locale, differs from getMainLocale only if multilingual typing is used */
     @NonNull Locale getCurrentLocale();
 
+    /** whether the confidences show one language only, always true if multilingual typing is not used */
+    boolean isCurrentLocaleClear();
+
     boolean usesSameSettings(
             @NonNull final List<Locale> locales,
             final boolean contacts,

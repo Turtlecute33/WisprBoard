@@ -79,6 +79,7 @@ PayPerQ support uses PayPerQ's own API endpoints and policies. Your provider API
 | Text Fix (rewrite selected text)        |     —     |     ✅      |
 | Zero Data Retention requested by default where supported |     —     |     ✅      |
 | API key encrypted on-device             |     —     |     ✅      |
+| Multilingual typing as the first entry of the language list |     —     |     ✅      |
 
 WisprBoard is based on HeliBoard commit `b742d69e` (2 April 2026). HeliBoard changes after that commit are not in WisprBoard.
 

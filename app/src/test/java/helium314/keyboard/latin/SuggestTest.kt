@@ -60,6 +60,7 @@ class SuggestTest {
     @BeforeTest fun reset() {
         latinIME.prefs().edit { clear() }
         currentTypingLocale = Locale.ENGLISH
+        currentLocaleIsClear = true
         tapTypingSuggestions = suggestionResults(emptyList())
         glideTypingSuggestions = suggestionResults(emptyList())
         nextWordSuggestions = suggestionResults(emptyList())
@@ -170,6 +171,73 @@ class SuggestTest {
         )
         assert(!result.last()) // should not be corrected
         // not corrected because of locale matching
+    }
+
+    @Test fun `no English 'MI' instead of Italian 'mi' when typing in English`() {
+        val result = shouldBeAutoCorrected(
+            "mi",
+            listOf(suggestion("mi", 1800000, Locale.ITALIAN), suggestion("MI", 1300000, Locale.ENGLISH)),
+            null,
+            null,
+            Locale.ENGLISH,
+            thresholdModest
+        )
+        assert(!result.last()) // should not be corrected
+        // a case variant from a different language is not better than the correct typed word
+    }
+
+    @Test fun `no English 'I'll' instead of Italian 'Il' at the start of a sentence`() {
+        val result = shouldBeAutoCorrected(
+            "Il",
+            listOf(suggestion("I'll", Int.MAX_VALUE, Locale.ENGLISH), suggestion("Il", 1400000, Locale.ITALIAN)),
+            null,
+            null,
+            Locale.ENGLISH,
+            thresholdModest,
+            isBeginningOfSentence = true
+        )
+        assert(!result.last()) // should not be corrected
+        // the language of the text before a new sentence does not tell the language of the sentence
+    }
+
+    @Test fun `English 'I'll' instead of Italian 'il' in a sentence when typing in English`() {
+        val result = shouldBeAutoCorrected(
+            "il",
+            listOf(suggestion("I'll", Int.MAX_VALUE, Locale.ENGLISH), suggestion("il", 1400000, Locale.ITALIAN)),
+            null,
+            null,
+            Locale.ENGLISH,
+            thresholdModest
+        )
+        assert(result.last()) // should be corrected
+    }
+
+    @Test fun `no English 'in' instead of Italian 'un' when the language is not clear`() {
+        currentLocaleIsClear = false
+        val result = shouldBeAutoCorrected(
+            "un",
+            listOf(suggestion("in", Int.MAX_VALUE, Locale.ENGLISH), suggestion("un", 1800000, Locale.ITALIAN)),
+            null,
+            null,
+            Locale.ENGLISH,
+            thresholdModest
+        )
+        assert(!result.last()) // should not be corrected
+        // English is only the first of two languages with the same confidence
+    }
+
+    @Test fun `English 'I' instead of Polish 'i' at the start of a sentence when typing in English`() {
+        val result = shouldBeAutoCorrected(
+            "i",
+            listOf(suggestion("I", Int.MAX_VALUE, Locale.ENGLISH), suggestion("i", 1500000, Locale("pl"))),
+            null,
+            null,
+            Locale.ENGLISH,
+            thresholdModest,
+            isBeginningOfSentence = true
+        )
+        assert(result.last()) // should be corrected
+        // a whitelisted case variant stays possible in a field with no automatic capitals
     }
 
     @Test fun `no 'né' instead of 'ne'`() {
@@ -638,12 +706,13 @@ class SuggestTest {
                               firstSuggestionForEmpty: SuggestedWordInfo?, // first suggestion if typed word would be empty (null if none)
                               typedWordSuggestionForEmpty: SuggestedWordInfo?, // suggestion for actually typed word if typed word would be empty (null if none)
                               typingLocale: Locale, // used for checking whether suggestion locale is the same, relevant e.g. for English i -> I shortcut, but we want Polish i
-                              autoCorrectThreshold: Float
+                              autoCorrectThreshold: Float,
+                              isBeginningOfSentence: Boolean = false
     ): List<Boolean> {
         enableAutocorrect(autoCorrectThreshold)
         currentTypingLocale = typingLocale
         val suggestionsContainer = ArrayList<SuggestedWordInfo>().apply { addAll(suggestions) }
-        val suggestionResults = SuggestionResults(suggestions.size, false, false)
+        val suggestionResults = SuggestionResults(suggestions.size, isBeginningOfSentence, false)
         suggestions.forEach { suggestionResults.add(it) }
 
         // store the original SuggestedWordInfo for typed word, as it will be removed
@@ -668,6 +737,7 @@ class SuggestTest {
 }
 
 private var currentTypingLocale = Locale.ENGLISH
+private var currentLocaleIsClear = true
 private var tapTypingSuggestions = suggestionResults(emptyList())
 private var glideTypingSuggestions = suggestionResults(emptyList())
 private var nextWordSuggestions = suggestionResults(emptyList())
@@ -697,6 +767,8 @@ class ShadowFacilitator {
     fun getCurrentLocale(): Locale = currentTypingLocale
     @Implementation
     fun getMainLocale(): Locale = currentTypingLocale
+    @Implementation
+    fun isCurrentLocaleClear(): Boolean = currentLocaleIsClear
     @Implementation
     fun hasAtLeastOneInitializedMainDictionary() = true // otherwise no autocorrect
     @Implementation

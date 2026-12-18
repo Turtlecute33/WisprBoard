@@ -110,6 +110,29 @@ object SubtypeUtilsAdditional {
         SubtypeSettings.reloadEnabledSubtypes(context)
     }
 
+    /**
+     * Sets the languages that [subtype] uses together with its own language (multilingual typing).
+     * The result is enabled and selected. The separate keyboards of the added languages are
+     * disabled, so that no language switch remains between languages that are typed together.
+     */
+    fun setSecondaryLocales(context: Context, subtype: InputMethodSubtype, locales: Collection<Locale>) {
+        val prefs = context.prefs()
+        // With no enabled subtype the keyboard uses the system languages. Write them as enabled
+        // first, because changeAdditionalSubtype only replaces a subtype that is in the setting.
+        if (SubtypeSettings.getEnabledSubtypes().isEmpty())
+            SubtypeSettings.getEnabledSubtypes(true).toList().forEach { SubtypeSettings.addEnabledSubtype(prefs, it) }
+        val from = subtype.toSettingsSubtype()
+        val to = if (locales.isEmpty()) from.without(ExtraValue.SECONDARY_LOCALES)
+            else from.with(ExtraValue.SECONDARY_LOCALES, locales.joinToString(Separators.KV) { it.toLanguageTag() })
+        // changeAdditionalSubtype moves the selection only from a selected subtype.
+        prefs.edit { putString(Settings.PREF_SELECTED_SUBTYPE, from.toPref()) }
+        changeAdditionalSubtype(from, to, context)
+        val added = locales - getSecondaryLocales(from.extraValues).toSet()
+        SubtypeSettings.getEnabledSubtypes().toList()
+            .filter { it.locale() in added && it.toSettingsSubtype() != to }
+            .forEach { SubtypeSettings.removeEnabledSubtype(context, it) }
+    }
+
     fun createAdditionalSubtypes(prefSubtypes: String): List<InputMethodSubtype> =
         prefSubtypes.split(Separators.SETS).mapNotNull {
             if (it.isEmpty()) null

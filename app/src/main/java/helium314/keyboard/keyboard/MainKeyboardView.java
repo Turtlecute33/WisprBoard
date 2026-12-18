@@ -30,7 +30,6 @@ import androidx.annotation.Nullable;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.accessibility.MainKeyboardAccessibilityDelegate;
-import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.keyboard.internal.DrawingPreviewPlacerView;
 import helium314.keyboard.keyboard.internal.DrawingProxy;
 import helium314.keyboard.keyboard.internal.GestureFloatingTextDrawingPreview;
@@ -781,25 +780,16 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         // avoid showing same language twice
         final List<Locale> secondaryLocalesToUse = withoutDuplicateLanguages(secondaryLocales, subtype.getLocale().getLanguage());
         if (!secondaryLocalesToUse.isEmpty()) {
-            StringBuilder sb = new StringBuilder(subtype.getMiddleDisplayName());
-            final Locale displayLocale = ConfigurationCompatKt.locale(getResources().getConfiguration());
-            for (Locale locale : secondaryLocales) {
-                sb.append(" - ");
-                sb.append(locale.getDisplayLanguage(displayLocale));
+            // Multilingual typing: short language codes with a middle dot ("IT · EN"). The full
+            // language names make a long line that the space bar must compress.
+            final StringBuilder sb = new StringBuilder(subtype.getLocale().getLanguage().toUpperCase(Locale.ROOT));
+            for (Locale locale : secondaryLocalesToUse) {
+                sb.append(" \u00B7 ");
+                sb.append(locale.getLanguage().toUpperCase(Locale.ROOT));
             }
-            final String full = sb.toString();
-            if (fitsTextIntoWidth(width, full, paint)) {
-                return full;
-            }
-            sb.setLength(0);
-            sb.append(subtype.getLocale().getLanguage().toUpperCase(displayLocale));
-            for (Locale locale : secondaryLocales) {
-                sb.append(" - ");
-                sb.append(locale.getLanguage().toUpperCase(displayLocale));
-            }
-            final String middle = sb.toString();
-            if (fitsTextIntoWidth(width, middle, paint)) {
-                return middle;
+            final String codes = sb.toString();
+            if (fitsTextIntoWidth(width, codes, paint)) {
+                return codes;
             }
         }
 

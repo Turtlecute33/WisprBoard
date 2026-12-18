@@ -51,6 +51,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -138,6 +139,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     override fun getCurrentLocale(): Locale {
         return currentlyPreferredDictionaryGroup.locale
     }
+
+    override fun isCurrentLocaleClear(): Boolean = clearlyPreferredDictionaryGroup != null
 
     override fun usesSameSettings(locales: List<Locale>, contacts: Boolean, apps: Boolean, personalization: Boolean): Boolean {
         val dictGroup = dictionaryGroups[0] // settings are the same for all groups
@@ -561,20 +564,24 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         // if suggestion was auto-capitalized, check against both the suggestion and the de-capitalized suggestion
         val decapitalizedSuggestion = if (wasAutoCapitalized) word.decapitalize(currentLocale) else word
-        val validWord = dictionaryGroups.map { isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it) }
-        dictionaryGroups.forEach {
-            if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
-                it.increaseConfidence()
-                return@forEach
-            }
-            // also increase confidence if suggestion was auto-capitalized and the lowercase variant it valid
-            if (wasAutoCapitalized && isValidWord(decapitalizedSuggestion, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it)) {
-                it.increaseConfidence()
+        val groups = dictionaryGroups
+        val belongs = belongsToLanguages(groups.map { max(getFrequency(word, it), getFrequency(decapitalizedSuggestion, it)) })
+        groups.forEachIndexed { index, group ->
+            if (belongs[index]) {
+                group.increaseConfidence()
             } else {
-                it.decreaseConfidence()
-                if (validWord.any { it })
-                    it.decreaseConfidence() // if the word is valid in another language decrease confidence even more
+                group.decreaseConfidence()
+                if (belongs.any { it })
+                    group.decreaseConfidence() // if the word is from another language decrease confidence even more
             }
+        }
+    }
+
+    /** The highest frequency of [word] in the dictionaries of the group where it is a valid word, or NOT_A_PROBABILITY. */
+    private fun getFrequency(word: String, dictionaryGroup: DictionaryGroup): Int {
+        if (word.isEmpty() || dictionaryGroup.isBlacklisted(word)) return Dictionary.NOT_A_PROBABILITY
+        return DictionaryFacilitator.ALL_DICTIONARY_TYPES.maxOf { type ->
+            dictionaryGroup.getDict(type)?.takeIf { it.isValidWord(word) }?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
         }
     }
 
@@ -780,7 +787,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
 
         private fun getUsedLocales(mainLocale: Locale, context: Context): Collection<Locale> {
-            val locales = hashSetOf(mainLocale)
+            // keeps the order: the first dictionary group must be the group of the main locale
+            val locales = linkedSetOf(mainLocale)
             // adding secondary locales is a bit tricky since they depend on the subtype
             // but usually this is called with the selected subtype locale
             val selectedSubtype = SubtypeSettings.getSelectedSubtype(context.prefs())
@@ -833,6 +841,24 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             info.isEmoji || info.word.compareTo(typedWord, true) == 0
     }
 }
+
+/**
+ * Tells for each language of multilingual typing if a word with these frequencies (one for each
+ * language, NOT_A_PROBABILITY when it is not a valid word there) belongs to the language.
+ * A large dictionary also contains words of other languages with a low frequency: the English
+ * dictionary has the Italian "con" and "non". Such a word belongs only to the languages where its
+ * frequency is near the highest frequency. If not, each Italian sentence would also add confidence
+ * to English.
+ */
+internal fun belongsToLanguages(frequencies: List<Int>): List<Boolean> {
+    val highest = frequencies.max()
+    return frequencies.map { it != Dictionary.NOT_A_PROBABILITY && it >= highest - MUCH_RARER_FREQUENCY_DIFFERENCE }
+}
+
+// From frequencies (0 to 255) read in the bundled Italian and English dictionaries, for example
+// non 222 / 155, con 226 / 93 and made 104 / 169 are words of one language, and
+// come 208 / 160, in 236 / 210 and meeting 110 / 141 are words of the two languages.
+private const val MUCH_RARER_FREQUENCY_DIFFERENCE = 64
 
 /** A group of dictionaries that work together for a single language. */
 private class DictionaryGroup(

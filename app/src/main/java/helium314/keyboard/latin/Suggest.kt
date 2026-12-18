@@ -243,6 +243,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                     return true to false
                 }
                 if (firstSuggestion.mSourceDict.mLocale !== typedWordInfo.mSourceDict.mLocale) {
+                    // Multilingual typing: the typed word is correct in a different language than the suggestion.
+                    val onlyCaseDiffers = firstSuggestion.mWord.equals(consideredWord, ignoreCase = true)
+                    val isWhitelisted = firstSuggestion.isKindOf(SuggestedWordInfo.KIND_WHITELIST)
+                    // A case variant that is not whitelisted is not better than the typed word:
+                    // the Italian "mi" must not become the English "MI".
+                    if (onlyCaseDiffers && !isWhitelisted)
+                        return true to false
+                    // A different word replaces it only when the text is clearly in the language of
+                    // the suggestion. That is not known at the start of a sentence, which frequently
+                    // starts in a different language than the text before it: the Italian "Il" must
+                    // not become the English "I'll". A whitelisted case variant ("I") stays possible.
+                    if (!onlyCaseDiffers
+                        && (suggestionResults.mIsBeginningOfSentence || !mDictionaryFacilitator.isCurrentLocaleClear))
+                        return true to false
                     // dict locale different -> return the better match
                     return true to (dictLocale == firstSuggestion.mSourceDict.mLocale)
                 }

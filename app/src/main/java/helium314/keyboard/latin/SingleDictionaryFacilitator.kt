@@ -100,6 +100,8 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
 
     override fun getCurrentLocale(): Locale = mainLocale
 
+    override fun isCurrentLocaleClear(): Boolean = true
+
     override fun usesSameSettings(locales: List<Locale>, contacts: Boolean, apps: Boolean, personalization: Boolean): Boolean {
         return locales.singleOrNull() == mainLocale
     }
