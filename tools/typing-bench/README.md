@@ -11,6 +11,7 @@ tools/typing-bench/run.zsh               # all scenarios, about 20 minutes (esti
 tools/typing-bench/run.zsh after-change  # results in app/build/typing-bench/after-change
 TYPING_BENCH_ONLY='it\+en' TYPING_BENCH_LIMIT=200 tools/typing-bench/run.zsh quick
 TYPING_BENCH_PROBE='it,en-US|Oggi vado |ko ny' tools/typing-bench/run.zsh   # suggestions for single words
+TYPING_BENCH_DICTS=~/new-dicts tools/typing-bench/run.zsh new-dicts   # test main_it.dict or main_en-US.dict from a folder
 tools/typing-bench/compare.py app/build/typing-bench/{result,after-change}   # the words that changed
 ```
 
@@ -60,7 +61,7 @@ language, then five of the other). Each one has five typists:
 
 ## Baseline
 
-Release 7.18.1, 2026-12-19. Each number is for this corpus and this tap model only.
+Release 7.19.1, 2026-12-19. Each number is for this corpus and this tap model only.
 Record the numbers of each release that changes correction here.
 
 | Scenario | Language | Words | Error % | Harmed | Fixed | Not fixed | Wrong fix | Misaligned | Next word predicted % | Letters saved % |
@@ -70,25 +71,33 @@ Record the numbers of each release that changes correction here.
 | it-lowercase | it | 11533 | 1.39 | 29 | 125 | 83 | 8 | 101 | 6.26 | - |
 | it-noisy | it | 11533 | 2.09 | 23 | 959 | 131 | 38 | 134 | 6.21 | - |
 | it-sloppy | it | 11533 | 6.21 | 53 | 1282 | 361 | 108 | 612 | 6.19 | - |
-| en-clean | en | 13515 | 0.21 | 24 | 0 | 0 | 0 | 13 | 8.51 | 23.84 |
-| en-lazy | en | 13515 | 1.17 | 23 | 527 | 128 | 1 | 25 | 8.47 | - |
-| en-lowercase | en | 13515 | 1.01 | 16 | 321 | 109 | 8 | 13 | 8.49 | - |
-| en-noisy | en | 13515 | 1.90 | 15 | 976 | 151 | 41 | 170 | 8.41 | - |
-| en-sloppy | en | 13515 | 5.25 | 52 | 1446 | 373 | 153 | 470 | 8.14 | - |
-| it+en-clean | it | 11533 | 0.47 | 21 | 0 | 0 | 0 | 86 | 6.25 | 24.33 |
-| it+en-clean | en | 13515 | 0.18 | 23 | 0 | 0 | 0 | 5 | 7.91 | 22.44 |
-| it+en-lazy | it | 11533 | 4.49 | 16 | 416 | 448 | 9 | 104 | 5.96 | - |
-| it+en-lazy | en | 13515 | 1.19 | 22 | 521 | 134 | 1 | 17 | 7.85 | - |
-| it+en-lowercase | it | 11533 | 1.12 | 19 | 139 | 75 | 2 | 86 | 6.25 | - |
-| it+en-lowercase | en | 13515 | 1.07 | 16 | 312 | 119 | 7 | 5 | 7.90 | - |
-| it+en-noisy | it | 11533 | 2.38 | 13 | 910 | 171 | 42 | 134 | 6.17 | - |
-| it+en-noisy | en | 13515 | 1.94 | 15 | 971 | 155 | 42 | 170 | 7.84 | - |
-| it+en-sloppy | it | 11533 | 6.64 | 44 | 1210 | 396 | 121 | 631 | 6.12 | - |
-| it+en-sloppy | en | 13515 | 5.53 | 52 | 1408 | 389 | 147 | 533 | 7.63 | - |
+| en-clean | en | 13515 | 0.21 | 25 | 0 | 0 | 0 | 13 | 15.89 | 28.56 |
+| en-lazy | en | 13515 | 0.79 | 23 | 578 | 77 | 1 | 25 | 15.81 | - |
+| en-lowercase | en | 13515 | 0.84 | 18 | 345 | 82 | 8 | 13 | 15.89 | - |
+| en-noisy | en | 13515 | 1.51 | 17 | 1030 | 101 | 33 | 183 | 15.78 | - |
+| en-sloppy | en | 13515 | 4.88 | 51 | 1497 | 319 | 143 | 519 | 15.13 | - |
+| it+en-clean | it | 11533 | 0.49 | 21 | 0 | 0 | 0 | 94 | 6.23 | 25.99 |
+| it+en-clean | en | 13515 | 0.21 | 24 | 0 | 0 | 0 | 13 | 15.30 | 26.03 |
+| it+en-lazy | it | 11533 | 4.51 | 16 | 416 | 447 | 9 | 112 | 5.95 | - |
+| it+en-lazy | en | 13515 | 0.83 | 22 | 572 | 83 | 1 | 25 | 15.20 | - |
+| it+en-lowercase | it | 11533 | 1.13 | 19 | 140 | 74 | 2 | 94 | 6.24 | - |
+| it+en-lowercase | en | 13515 | 0.91 | 18 | 335 | 92 | 8 | 13 | 15.30 | - |
+| it+en-noisy | it | 11533 | 2.25 | 12 | 923 | 157 | 42 | 142 | 6.15 | - |
+| it+en-noisy | en | 13515 | 1.65 | 15 | 1009 | 121 | 34 | 183 | 15.19 | - |
+| it+en-sloppy | it | 11533 | 6.52 | 43 | 1221 | 383 | 123 | 631 | 6.13 | - |
+| it+en-sloppy | en | 13515 | 5.28 | 51 | 1445 | 348 | 136 | 588 | 14.55 | - |
 
-Release 7.18.0 had the same numbers for the clean, lazy and lowercase typists, and these error
-rates for the others: it-noisy 2.11, it-sloppy 6.22, en-noisy 1.95, en-sloppy 5.38, it+en-noisy
-2.84 (it) and 2.01 (en), it+en-sloppy 7.11 (it) and 5.68 (en).
+History of the error rates (it-noisy, en-noisy, it+en-noisy it and en):
+
+| Release | Change | it | en | it+en it | it+en en |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 7.18.0 | first measure | 2.11 | 1.95 | 2.84 | 2.01 |
+| 7.18.1 | frequency rules for tap errors | 2.09 | 1.90 | 2.38 | 1.94 |
+| 7.19.1 | AOSP English dictionary again | 2.09 | 1.51 | 2.25 | 1.65 |
+
+The English dictionary of 6.8.0 to 7.19.0 (279k words, 105k next-word pairs) was worse than the
+AOSP one (161k words, 482k pairs) for each typist with errors, and predicted the next word half as
+frequently (8.5 % against 15.9 %). The AOSP list is from 2014 and does not have newer words.
 
 ## Limits
 

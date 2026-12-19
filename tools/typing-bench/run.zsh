@@ -3,6 +3,7 @@
 # Usage: run.zsh [name]   The results go to app/build/typing-bench/<name> (default: result).
 # Environment: TYPING_BENCH_LIMIT (sentences for each language), TYPING_BENCH_SIGMA (tap noise),
 # TYPING_BENCH_ONLY (regular expression for the scenario names), TYPING_BENCH_PROBE (see README.md).
+# TYPING_BENCH_DICTS (folder with main_it.dict or main_en-US.dict to test in place of the APK dictionaries).
 set -euo pipefail
 
 root=${0:A:h:h:h}

@@ -156,7 +156,7 @@ WisprBoard stands on the shoulders of giants:
 
 [GPL v3](/LICENSE). AOSP-derived portions are also available under [Apache 2.0](LICENSE-Apache-2.0).
 
-Bundled dictionaries come from [Helium314/aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries); the expanded English and Italian word lists are built from sources licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Bundled dictionaries come from [Helium314/aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries); the expanded Italian word list is built from sources licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The English (US) dictionary is the AOSP one: in the typing benchmark it corrects better and predicts the next word about two times as frequently as the expanded English list.
 
 <div align="center">
 <br>

@@ -25,6 +25,7 @@ import helium314.keyboard.keyboard.internal.UniqueKeysCache
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
@@ -198,6 +199,13 @@ class TypingBenchmark {
         val prefs = latinIME.prefs()
         prefs.edit { clear(); putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
         val locales = scenario.locales.map { it.constructLocale() }
+        // A dictionary to test replaces the one of the APK, in the way a dictionary that the user adds does.
+        for (locale in locales) {
+            val installed = File(DictionaryInfoUtils.getCacheDirectoryForLocale(locale, latinIME)!!,
+                DictionaryInfoUtils.MAIN_DICT_PREFIX + DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)
+            val replacement = System.getenv("TYPING_BENCH_DICTS")?.let { File(it, "main_${locale.toLanguageTag()}.dict") }
+            if (replacement?.exists() == true) replacement.copyTo(installed, overwrite = true) else installed.delete()
+        }
         val main = SubtypeSettings.getResourceSubtypesForLocale(locales[0]).first()
         SubtypeSettings.addEnabledSubtype(prefs, main)
         prefs.edit { putString(Settings.PREF_SELECTED_SUBTYPE, main.toSettingsSubtype().toPref()) }

@@ -437,7 +437,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         private const val SUPPRESS_SUGGEST_THRESHOLD = -2000000000
 
         // Differences of dictionary frequencies (0 to 255, logarithmic: 64 is a factor of about 30)
-        // for preferMuchMoreFrequentWord, from the typing benchmark (tools/typing-bench):
+        // for preferMuchMoreFrequentWord, from the typing benchmark (tools/typing-bench) with the
+        // dictionaries of release 7.18.0:
         // - "ko" must become "lo" (201) and not "KO" (76), but "ny" stays "NY" (110) with "my" at 160.
         // - In Italian text "ty" must become "tu" (148) and not the English "Ty" (86).
         // - In Italian text "pee" (62) and "um" (71) must become "per" (234) and "un" (231), but the
