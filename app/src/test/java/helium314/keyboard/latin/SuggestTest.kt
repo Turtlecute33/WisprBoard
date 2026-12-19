@@ -732,6 +732,21 @@ class SuggestTest {
         assert(!getSuggestedWords(false, "pet", WordComposer.CAPS_MODE_OFF).mWillAutoCorrect)
     }
 
+    @Test fun `an emoji with the best score does not change the sequence of the words`() {
+        enableAutocorrect(Defaults.PREF_AUTO_CORRECT_THRESHOLD)
+        // scores from the typing benchmark probe with the emoji dictionary of the APK
+        tapTypingSuggestions = suggestionResults(listOf(
+            suggestion("😮", 1389332), suggestion("don't", 774942), suggestion("font", 294446), suggestion("song", 195585)
+        ))
+        val result = getSuggestedWords(false, "dont", WordComposer.CAPS_MODE_OFF)
+        assert(result.mWillAutoCorrect)
+        assertEquals(listOf("dont", "don't", "dont", "font", "😮", "song"), result.mSuggestedWordInfoList.map { it.mWord })
+
+        // two emojis in front, and a list with only one word
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("🍕", 1420892), suggestion("🍄", 1420891), suggestion("pizzas", 174520)))
+        assertEquals("pizzas", getSuggestedWords(false, "pizzs", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+    }
+
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, shiftMode: Int): SuggestedWords {
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))

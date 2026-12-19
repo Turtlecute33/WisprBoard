@@ -19,6 +19,7 @@ import helium314.keyboard.latin.settings.SpacingAndPunctuations
 import java.io.File
 import java.io.IOException
 import java.util.Locale
+import helium314.keyboard.latin.common.LocaleUtils
 
 /** encapsulates the logic for the Latin-IME side of dictionary information management */
 object DictionaryInfoUtils {
@@ -108,9 +109,21 @@ object DictionaryInfoUtils {
         SubtypeSettings.getEnabledSubtypes(true)
             .map { it.locale() }.filter { getCachedDictForLocaleAndType(it, Dictionary.TYPE_EMOJI, context) != null }
 
+    /**
+     * The dictionary of this type for the locale: one that the user added, or the one of the APK
+     * (the emoji dictionaries). The dictionary of the APK is copied from the assets at its first use.
+     */
     @JvmStatic
     fun getCachedDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
-        getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
+        getCachedDictsForLocale(locale, context)
+            .sortedBy { !it.name.endsWith(USER_DICTIONARY_SUFFIX) } // a dictionary from the user is first
+            .firstOrNull { getDictionaryType(it.name) == type }
+            ?: getAssetsDictionaryList(context)?.filter { getDictionaryType(it) == type }
+                ?.let { names -> LocaleUtils.getBestMatch(locale, names) { extractLocaleFromAssetsDictionaryFile(it) } }
+                ?.let { extractAssetsDictionary(it, locale, context) }
+
+    /** The type from the file name: "emoji" for emoji_user.dict, emoji.dict (copied from the APK) and emoji_it.dict. */
+    fun getDictionaryType(fileName: String): String = fileName.substringBefore("_").substringBefore(".")
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
         getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()

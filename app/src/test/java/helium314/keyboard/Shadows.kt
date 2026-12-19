@@ -16,6 +16,9 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowInputMethodManager
 import java.util.*
+import java.io.File
+import helium314.keyboard.latin.makedict.UnsupportedFormatException
+import helium314.keyboard.latin.makedict.DictionaryHeader
 
 @Implements(LocaleManagerCompat::class)
 object ShadowLocaleManagerCompat {
@@ -43,6 +46,11 @@ class ShadowInputMethodManager2 : ShadowInputMethodManager() {
 
 @Implements(BinaryDictionaryUtils::class)
 object ShadowBinaryDictionaryUtils {
+    /** A unit test has no native library to read a dictionary file (the APK has emoji dictionaries). */
+    @Implementation
+    @JvmStatic
+    fun getHeader(dictFile: File): DictionaryHeader = throw UnsupportedFormatException("no native library in unit tests")
+
     @Implementation
     @JvmStatic
     fun calcNormalizedScore(beforeString: String, afterString: String, score: Int): Float {

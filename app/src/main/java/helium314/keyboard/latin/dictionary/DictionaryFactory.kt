@@ -42,13 +42,16 @@ object DictionaryFactory {
 
     fun getAvailableDictsForLocale(locale: Locale, context: Context, useEmojiDict: Boolean): Pair<Array<out File>, List<String>> {
         var cachedDicts = DictionaryInfoUtils.getCachedDictsForLocale(locale, context)
-        if (!useEmojiDict) cachedDicts = cachedDicts.filter { it.name.substringBefore("_") != Dictionary.TYPE_EMOJI }.toTypedArray()
+        if (!useEmojiDict)
+            cachedDicts = cachedDicts.filter { DictionaryInfoUtils.getDictionaryType(it.name) != Dictionary.TYPE_EMOJI }.toTypedArray()
 
         val nonExtractedDicts = mutableListOf<String>()
         DictionaryInfoUtils.getAssetsDictionaryList(context)
             // file name is <type>_<language tag>.dict
             ?.groupBy { it.substringBefore("_") }
             ?.forEach { (dictType, dicts) ->
+                if (!useEmojiDict && dictType == Dictionary.TYPE_EMOJI)
+                    return@forEach // the APK has emoji dictionaries
                 if (cachedDicts.any { it.name == "$dictType.dict" })
                     return@forEach // dictionary is already extracted (can't be old because of cleanup on upgrade)
                 val bestMatch = LocaleUtils.getBestMatch(locale, dicts) {

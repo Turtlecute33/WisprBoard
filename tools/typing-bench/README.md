@@ -94,6 +94,11 @@ History of the error rates (it-noisy, en-noisy, it+en-noisy it and en):
 | 7.18.0 | first measure | 2.11 | 1.95 | 2.84 | 2.01 |
 | 7.18.1 | frequency rules for tap errors | 2.09 | 1.90 | 2.38 | 1.94 |
 | 7.19.1 | AOSP English dictionary again | 2.09 | 1.51 | 2.25 | 1.65 |
+| 7.20.0 | emoji dictionaries in the APK | 2.09 | 1.51 | 2.25 | 1.65 |
+
+The emoji dictionaries make a lookup about two times as long on the computer (4 to 8 ms for each
+word, an estimate), and change no result. Before 7.20.0 an emoji as the first suggestion put the
+second best word in front of the best one ("dont" became "font").
 
 The English dictionary of 6.8.0 to 7.19.0 (279k words, 105k next-word pairs) was worse than the
 AOSP one (161k words, 482k pairs) for each typist with errors, and predicted the next word half as

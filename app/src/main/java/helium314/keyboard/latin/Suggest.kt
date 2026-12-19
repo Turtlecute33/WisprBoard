@@ -579,16 +579,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             else -> word
         }
 
+        /**
+         * Moves emojis behind the first two words. The sequence of the words must not change: the
+         * first word is the one that autocorrect uses. (Before, an emoji in the first position put
+         * the second best word in front of the best one: "dont" became "font" and not "don't".)
+         */
         private fun makeFirstTwoSuggestionsNonEmoji(words: MutableList<SuggestedWordInfo>) {
             for (i in 0..1) {
-                if (words.size > 2 && words[i].isEmoji) {
-                    val relativeIndex = words.subList(2, words.size).indexOfFirst { !it.isEmoji }
-                    if (relativeIndex < 0) break
-                    val firstNonEmojiIndex = relativeIndex + 2
-                    if (firstNonEmojiIndex > i) {
-                        words.add(i, words.removeAt(firstNonEmojiIndex))
-                    }
-                }
+                if (i >= words.size || !words[i].isEmoji) continue
+                val nextWord = (i + 1 until words.size).firstOrNull { !words[it].isEmoji } ?: break
+                words.add(i, words.removeAt(nextWord))
             }
         }
 

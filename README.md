@@ -81,6 +81,7 @@ PayPerQ support uses PayPerQ's own API endpoints and policies. Your provider API
 | API key encrypted on-device             |     —     |     ✅      |
 | Multilingual typing as the first entry of the language list |     —     |     ✅      |
 | Settings with 7 entries, and the options that few users need under "More options" |     —     |     ✅      |
+| Emoji suggestions and emoji search with no download (English, Italian) |     —     |     ✅      |
 
 WisprBoard is based on HeliBoard commit `b742d69e` (2 April 2026). HeliBoard changes after that commit are not in WisprBoard.
 
@@ -157,6 +158,8 @@ WisprBoard stands on the shoulders of giants:
 [GPL v3](/LICENSE). AOSP-derived portions are also available under [Apache 2.0](LICENSE-Apache-2.0).
 
 Bundled dictionaries come from [Helium314/aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries); the expanded Italian word list is built from sources licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The English (US) dictionary is the AOSP one: in the typing benchmark it corrects better and predicts the next word about two times as frequently as the expanded English list.
+
+The APK has emoji dictionaries for English and Italian from the same repository (`emoji_cldr_signal_dictionaries`). Their sources are the Unicode CLDR annotations ([Unicode License V3](https://www.unicode.org/license.txt)) and the emoji search data of Signal ([AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html)). Section 13 of GPL v3 and of AGPL v3 permits this combination. The word lists are in that repository.
 
 <div align="center">
 <br>

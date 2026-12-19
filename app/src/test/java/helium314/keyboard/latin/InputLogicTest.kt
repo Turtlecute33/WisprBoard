@@ -9,6 +9,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.*
 import androidx.core.content.edit
+import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
@@ -51,6 +52,7 @@ import kotlin.test.assertTrue
     ShadowKeyboardSwitcher::class,
     ShadowHandler::class,
     ShadowFacilitator2::class,
+    ShadowBinaryDictionaryUtils::class,
 ])
 class InputLogicTest {
     private val latinIME = Robolectric.setupService(LatinIME::class.java)
