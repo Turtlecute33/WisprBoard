@@ -89,6 +89,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val typedWordFirstOccurrenceWordInfo = suggestionsContainer.firstOrNull { it.mWord == capitalizedTypedWord }
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
+        val isLikelyTapError = isCorrectionEnabled && capsMode == WordComposer.CAPS_MODE_OFF && trailingSingleQuotesCount == 0
+            && preferMuchMoreFrequentWord(typedWordString, typedWordFirstOccurrenceWordInfo, suggestionsContainer, suggestionResults)
 
         val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected(
             trailingSingleQuotesCount,
@@ -105,7 +107,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             wordComposer,
             suggestionResults,
             firstOccurrenceOfTypedWordInSuggestions,
-            typedWordFirstOccurrenceWordInfo
+            typedWordFirstOccurrenceWordInfo.takeUnless { isLikelyTapError }
         )
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.mSourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
@@ -150,6 +152,54 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val isTypedWordValid = firstOccurrenceOfTypedWordInSuggestions > -1 || (!resultsArePredictions && !allowsToBeAutoCorrected)
         return SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions, typedWordInfo,
             isTypedWordValid, hasAutoCorrection || correctToCapitalizedWord, false, inputStyle, sequenceNumber)
+    }
+
+    /**
+     * Finds a typed word that is most likely a tap on a wrong key, although its letters are a word:
+     * - The typed word is not in a dictionary, and the first suggestion is the same letters with
+     *   different capitals ("ul" and "UL", "ni" and "Ni").
+     * - Multilingual typing: the typed word is only in the dictionary of a different language than
+     *   the text ("pee" and "um" in Italian text).
+     * If a word of the language of the text differs in one letter and is much more frequent ("il",
+     * "mi", "per", "un"), that word becomes the first suggestion, and the result is true: the typed
+     * word must then be corrected as a word that is not in a dictionary.
+     * As for each replacement of a correct word of a different language, the second case does not
+     * apply to the first word of a sentence.
+     */
+    private fun preferMuchMoreFrequentWord(typedWord: String, typedWordInfo: SuggestedWordInfo?,
+                                           suggestions: ArrayList<SuggestedWordInfo>, results: SuggestionResults): Boolean {
+        // A frequent word of two languages ("per", "come") removes the clear language until the next
+        // word of one language. For that reason, it is sufficient here that one language leads.
+        if (!mDictionaryFacilitator.isCurrentLocaleLeading) return false
+        val locale = mDictionaryFacilitator.currentLocale
+        // the word that the typed letters are without a correction
+        val asTyped: SuggestedWordInfo
+        val necessaryDifference: Int
+        if (typedWordInfo == null) {
+            asTyped = suggestions.firstOrNull() ?: return false
+            if (!asTyped.mWord.equals(typedWord, ignoreCase = true) || asTyped.isKindOf(SuggestedWordInfo.KIND_WHITELIST))
+                return false
+            // A case variant of a different language than the text is less likely.
+            necessaryDifference = if (asTyped.mSourceDict.mLocale == locale) FREQUENCY_DIFFERENCE_TO_CASE_VARIANT
+                else FREQUENCY_DIFFERENCE_TO_FOREIGN_CASE_VARIANT
+        } else {
+            if (results.mIsBeginningOfSentence || results.any { it.mWord == typedWord && it.mSourceDict.mLocale == locale })
+                return false
+            asTyped = typedWordInfo
+            necessaryDifference = FREQUENCY_DIFFERENCE_TO_FOREIGN_WORD
+        }
+        if (asTyped.mSourceDict.mDictType != Dictionary.TYPE_MAIN) return false
+        val necessaryFrequency = asTyped.mSourceDict.getFrequency(asTyped.mWord) + necessaryDifference
+        val index = suggestions.indexOfFirst {
+            it.mSourceDict.mDictType == Dictionary.TYPE_MAIN && it.mSourceDict.mLocale == locale
+                && it.mWord.length == typedWord.length
+                && typedWord.indices.count { i -> !it.mWord[i].equals(typedWord[i], ignoreCase = true) } == 1
+                && it.mSourceDict.getFrequency(it.mWord) >= necessaryFrequency
+                && AutoCorrectionUtils.suggestionExceedsThreshold(it, typedWord, mAutoCorrectionThreshold)
+        }
+        if (index < 0) return false
+        suggestions.add(0, suggestions.removeAt(index))
+        return true
     }
 
     // returns [allowsToBeAutoCorrected, hasAutoCorrection]
@@ -385,6 +435,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // Close to -2**31
         private const val SUPPRESS_SUGGEST_THRESHOLD = -2000000000
+
+        // Differences of dictionary frequencies (0 to 255, logarithmic: 64 is a factor of about 30)
+        // for preferMuchMoreFrequentWord, from the typing benchmark (tools/typing-bench):
+        // - "ko" must become "lo" (201) and not "KO" (76), but "ny" stays "NY" (110) with "my" at 160.
+        // - In Italian text "ty" must become "tu" (148) and not the English "Ty" (86).
+        // - In Italian text "pee" (62) and "um" (71) must become "per" (234) and "un" (231), but the
+        //   English "pet" (113), "com" (134) and "fake" (112) stay.
+        private const val FREQUENCY_DIFFERENCE_TO_CASE_VARIANT = 96
+        private const val FREQUENCY_DIFFERENCE_TO_FOREIGN_CASE_VARIANT = 48
+        private const val FREQUENCY_DIFFERENCE_TO_FOREIGN_WORD = 128
 
         private const val MAXIMUM_AUTO_CORRECT_LENGTH_FOR_GERMAN = 12
         // TODO: should we add Finnish here?

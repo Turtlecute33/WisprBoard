@@ -89,6 +89,9 @@ public interface DictionaryFacilitator {
     /** whether the confidences show one language only, always true if multilingual typing is not used */
     boolean isCurrentLocaleClear();
 
+    /** whether the current locale has more confidence than each other locale, always true if multilingual typing is not used */
+    boolean isCurrentLocaleLeading();
+
     boolean usesSameSettings(
             @NonNull final List<Locale> locales,
             final boolean contacts,

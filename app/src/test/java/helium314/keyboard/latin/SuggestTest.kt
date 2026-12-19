@@ -19,6 +19,7 @@ import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.SuggestionResults
@@ -61,9 +62,11 @@ class SuggestTest {
         latinIME.prefs().edit { clear() }
         currentTypingLocale = Locale.ENGLISH
         currentLocaleIsClear = true
+        currentLocaleIsLeading = true
         tapTypingSuggestions = suggestionResults(emptyList())
         glideTypingSuggestions = suggestionResults(emptyList())
         nextWordSuggestions = suggestionResults(emptyList())
+        wordFrequencies = emptyMap()
     }
 
     @Test fun `'on' to 'in' if 'in' was used before in this context`() {
@@ -660,6 +663,75 @@ class SuggestTest {
         assertEquals(listOf("bur", "BUR", "BUT", "BIT", "BUY", "😢", "BUTTER"), result4.mSuggestedWordInfoList.map { it.mWord })
     }
 
+    // Scores and frequencies of the case variant tests are from the typing benchmark probe.
+    @Test fun `a much more frequent word replaces a case variant of the typed word`() {
+        enableAutocorrect(Defaults.PREF_AUTO_CORRECT_THRESHOLD)
+        currentTypingLocale = Locale.ITALIAN
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("KO", 1483859), suggestion("lo", 512897), suggestion("il", 452321)))
+        wordFrequencies = mapOf("KO" to 76, "lo" to 201, "il" to 239)
+
+        val result = getSuggestedWords(false, "ko", WordComposer.CAPS_MODE_OFF)
+        assert(result.mWillAutoCorrect)
+        assertEquals(listOf("ko", "lo", "ko", "KO", "il"), result.mSuggestedWordInfoList.map { it.mWord })
+    }
+
+    @Test fun `a case variant stays when no word is much more frequent`() {
+        enableAutocorrect(Defaults.PREF_AUTO_CORRECT_THRESHOLD)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("NY", 1114192), suggestion("by", 342720), suggestion("my", 263513)))
+        wordFrequencies = mapOf("NY" to 110, "by" to 194, "my" to 160)
+        assertEquals("NY", getSuggestedWords(false, "ny", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+
+        // "to" is much more frequent, but with a score this low it is not a tap on an adjacent key
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("TV", 1704855), suggestion("to", 172223)))
+        wordFrequencies = mapOf("TV" to 144, "to" to 250)
+        assertEquals("TV", getSuggestedWords(false, "tv", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+
+        // two different letters
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("UK", 1208762), suggestion("il", 452321)))
+        wordFrequencies = mapOf("UK" to 149, "il" to 239)
+        assertEquals("UK", getSuggestedWords(false, "uk", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+    }
+
+    @Test fun `a case variant of a different language needs a smaller difference, and a leading language`() {
+        enableAutocorrect(Defaults.PREF_AUTO_CORRECT_THRESHOLD)
+        currentTypingLocale = Locale.ITALIAN
+        tapTypingSuggestions = suggestionResults(listOf(
+            suggestion("Ty", 1063865, Locale.ENGLISH), suggestion("tu", 338480), suggestion("to", 172223, Locale.ENGLISH)
+        ))
+        wordFrequencies = mapOf("Ty" to 86, "tu" to 148, "to" to 215)
+        assertEquals("tu", getSuggestedWords(false, "ty", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+
+        currentLocaleIsLeading = false
+        assertEquals("Ty", getSuggestedWords(false, "ty", WordComposer.CAPS_MODE_OFF).mSuggestedWordInfoList[1].mWord)
+    }
+
+    @Test fun `a rare word of a different language becomes a much more frequent word of the text language`() {
+        enableAutocorrect(Defaults.PREF_AUTO_CORRECT_THRESHOLD)
+        currentTypingLocale = Locale.ITALIAN
+        tapTypingSuggestions = suggestionResults(listOf(
+            suggestion("pee", Int.MAX_VALUE - 1, Locale.ENGLISH), suggestion("per", 647488), suggestion("ore", 301614)
+        ))
+        wordFrequencies = mapOf("pee" to 62, "per" to 234, "ore" to 179)
+        val result = getSuggestedWords(false, "pee", WordComposer.CAPS_MODE_OFF)
+        assert(result.mWillAutoCorrect)
+        assertEquals("per", result.mSuggestedWordInfoList[1].mWord)
+
+        // not for the first word of a sentence
+        tapTypingSuggestions = suggestionResults(tapTypingSuggestions.toList(), isBeginningOfSentence = true)
+        assert(!getSuggestedWords(false, "pee", WordComposer.CAPS_MODE_OFF).mWillAutoCorrect)
+
+        // not when the typed word is also a word of the text language
+        tapTypingSuggestions = suggestionResults(listOf(
+            suggestion("pee", Int.MAX_VALUE - 1, Locale.ENGLISH), suggestion("pee", 1500000), suggestion("per", 647488)
+        ))
+        assert(!getSuggestedWords(false, "pee", WordComposer.CAPS_MODE_OFF).mWillAutoCorrect)
+
+        // not for a usual word of the different language
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("pet", Int.MAX_VALUE - 1, Locale.ENGLISH), suggestion("per", 647488)))
+        wordFrequencies = mapOf("pet" to 113, "per" to 234)
+        assert(!getSuggestedWords(false, "pet", WordComposer.CAPS_MODE_OFF).mWillAutoCorrect)
+    }
+
     private fun getSuggestedWords(gesture: Boolean, typedWord: String, shiftMode: Int): SuggestedWords {
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
@@ -738,9 +810,11 @@ class SuggestTest {
 
 private var currentTypingLocale = Locale.ENGLISH
 private var currentLocaleIsClear = true
+private var currentLocaleIsLeading = true
 private var tapTypingSuggestions = suggestionResults(emptyList())
 private var glideTypingSuggestions = suggestionResults(emptyList())
 private var nextWordSuggestions = suggestionResults(emptyList())
+private var wordFrequencies = emptyMap<String, Int>() // for TestDict
 
 fun suggestion(word: String, score: Int, locale: Locale = currentTypingLocale, shortcut: Boolean = false) =
     SuggestedWordInfo(
@@ -770,6 +844,8 @@ class ShadowFacilitator {
     @Implementation
     fun isCurrentLocaleClear(): Boolean = currentLocaleIsClear
     @Implementation
+    fun isCurrentLocaleLeading(): Boolean = currentLocaleIsLeading
+    @Implementation
     fun hasAtLeastOneInitializedMainDictionary() = true // otherwise no autocorrect
     @Implementation
     // what is relevant for facilitator?
@@ -797,4 +873,6 @@ private class TestDict(locale: Locale) : Dictionary(TYPE_MAIN, locale) {
     }
 
     override fun isInDictionary(word: String?): Boolean = false
+
+    override fun getFrequency(word: String?): Int = wordFrequencies[word] ?: NOT_A_PROBABILITY
 }

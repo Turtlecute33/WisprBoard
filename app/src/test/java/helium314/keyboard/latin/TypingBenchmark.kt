@@ -78,14 +78,16 @@ class TypingBenchmark {
     /**
      * @param locales the main language, then the languages typed together with it
      * @param sigma standard deviation of a tap around the key centre, as a part of the key width
-     * @param typist CLEAN, LAZY (no accent and no apostrophe) or LOWERCASE (no shift key)
+     * @param typist CLEAN, LAZY (no accent and no apostrophe), LOWERCASE (no shift key) or
+     *  SLOPPY (some taps are missed or done twice, some letters are swapped)
      */
     private class Scenario(val locales: List<String>, val sigma: Double, val typist: Typist) {
         val languages = locales.map { it.substringBefore('-') }
-        val name = languages.joinToString("+") + "-" + (if (sigma > 0) "noisy" else typist.name.lowercase())
+        val name = languages.joinToString("+") + "-" +
+            (if (sigma > 0 && typist == Typist.CLEAN) "noisy" else typist.name.lowercase())
     }
 
-    private enum class Typist { CLEAN, LAZY, LOWERCASE }
+    private enum class Typist { CLEAN, LAZY, LOWERCASE, SLOPPY }
 
     private class Sentence(val id: Int, val language: String, val text: String)
 
@@ -132,7 +134,8 @@ class TypingBenchmark {
         val summary = StringBuilder("scenario\tlanguage\twords\terrors\terror %\t${KINDS.joinToString("\t")}" +
             "\twrong, right word in strip %\tnext word predicted %\tletters saved %\tms per word\n")
         for (locales in listOf(listOf("it"), listOf("en-US"), listOf("it", "en-US"))) {
-            for ((noise, typist) in listOf(0.0 to Typist.CLEAN, 0.0 to Typist.LAZY, 0.0 to Typist.LOWERCASE, sigma to Typist.CLEAN)) {
+            for ((noise, typist) in listOf(0.0 to Typist.CLEAN, 0.0 to Typist.LAZY, 0.0 to Typist.LOWERCASE,
+                sigma to Typist.CLEAN, sigma to Typist.SLOPPY)) {
                 val scenario = Scenario(locales, noise, typist)
                 if (only != null && !only.containsMatchIn(scenario.name)) continue
                 // Two languages: five sentences of one, then five of the other, as in two chats.
@@ -256,7 +259,7 @@ class TypingBenchmark {
         startField()
         val target = sentence.text
         val aim = when (scenario.typist) {
-            Typist.CLEAN -> target
+            Typist.CLEAN, Typist.SLOPPY -> target
             Typist.LAZY -> lazy(target)
             Typist.LOWERCASE -> target.lowercase()
         }
@@ -269,16 +272,29 @@ class TypingBenchmark {
         var word = 0
         var lettersInWord = 0
         var wordStart = 0
-        for (char in aim) {
+        var position = 0
+        while (position < aim.length) {
+            val char = aim[position++]
             val bare = bare(targetWords[word])
             if (!isWordChar(char) && lettersInWord > 0) {
                 inStrip[word] = bare in strip()
                 lettersInWord = 0
             }
-            val code = tap(char, scenario, random)
-            tapLog?.write("${scenario.name}\t${sentence.id}\t$lastTapX\t$lastTapY\t$code\n")
-            typed.appendCodePoint(code)
-            handleMessages()
+            // The sloppy typist misses a tap, taps twice, or taps two letters in the wrong sequence.
+            val slip = if (scenario.typist == Typist.SLOPPY) random.nextDouble() else 1.0
+            val taps = when {
+                slip < MISSED -> ""
+                slip < MISSED + DOUBLED -> "$char$char"
+                slip < MISSED + DOUBLED + SWAPPED && char.isLetter() && aim.getOrNull(position)?.isLetter() == true ->
+                    "${aim[position++]}$char"
+                else -> char.toString()
+            }
+            for (tapped in taps) {
+                val code = tap(tapped, scenario, random)
+                tapLog?.write("${scenario.name}\t${sentence.id}\t$lastTapX\t$lastTapY\t$code\n")
+                typed.appendCodePoint(code)
+                handleMessages()
+            }
             when {
                 char == ' ' -> {
                     word++
@@ -413,6 +429,11 @@ class TypingBenchmark {
     companion object {
         private val KINDS = listOf("ok", "harmed", "fixed", "not fixed", "wrong fix", "misaligned")
         private const val STRIP_SIZE = 3
+        // Slips of the sloppy typist, for each character. Estimates: about a third of all typing
+        // errors are missed letters, and doubled and swapped letters are less frequent.
+        private const val MISSED = 0.008
+        private const val DOUBLED = 0.004
+        private const val SWAPPED = 0.0015
         // 10 keys of 108 x 166 px in a row, as on a 1080 px wide phone
         private const val KEYBOARD_WIDTH = 1080
         private const val KEYBOARD_HEIGHT = 664

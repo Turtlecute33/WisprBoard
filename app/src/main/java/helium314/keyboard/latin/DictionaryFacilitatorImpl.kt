@@ -142,6 +142,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun isCurrentLocaleClear(): Boolean = clearlyPreferredDictionaryGroup != null
 
+    override fun isCurrentLocaleLeading(): Boolean {
+        val preferred = currentlyPreferredDictionaryGroup
+        return dictionaryGroups.all { it === preferred || it.confidence < preferred.confidence }
+    }
+
     override fun usesSameSettings(locales: List<Locale>, contacts: Boolean, apps: Boolean, personalization: Boolean): Boolean {
         val dictGroup = dictionaryGroups[0] // settings are the same for all groups
         return contacts == dictGroup.hasDict(Dictionary.TYPE_CONTACTS)
