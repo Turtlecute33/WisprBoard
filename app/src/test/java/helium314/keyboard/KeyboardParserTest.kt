@@ -36,6 +36,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.settings.Settings
+import androidx.core.content.edit
+import helium314.keyboard.latin.InputAttributes
+import android.text.InputType
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -429,6 +435,34 @@ f""", // no newline at the end
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
         val (kb, keys) = buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_ALPHABET)
         assertEquals(kb.sortedKeys.size, keys.sumOf { it.size })
+    }
+
+    @Test fun `the return key has no button for a feature that is off`() {
+        val editorInfo = EditorInfo()
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        fun returnKeyPopups(): List<Int> {
+            // a text field, with the settings as they are now
+            val attributes = InputAttributes(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }, false, latinIME.packageName)
+            Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH, attributes)
+            return buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_ALPHABET).second.flatten()
+                .first { it.mCode == Constants.CODE_ENTER }.mPopupKeys.orEmpty().map { it.mCode }
+        }
+        val prefs = latinIME.prefs()
+        try {
+            prefs.edit { putBoolean(Settings.PREF_VOICE_INPUT_ENABLED, false).putBoolean(Settings.PREF_TEXT_FIX_ENABLED, false) }
+            assertEquals(listOf(KeyCode.CLIPBOARD, KeyCode.EMOJI), returnKeyPopups())
+            prefs.edit { putBoolean(Settings.PREF_VOICE_INPUT_ENABLED, true) }
+            assertEquals(listOf(KeyCode.CLIPBOARD, KeyCode.EMOJI, KeyCode.VOICE_INPUT), returnKeyPopups())
+            prefs.edit { putBoolean(Settings.PREF_TEXT_FIX_ENABLED, true) }
+            assertEquals(listOf(KeyCode.CLIPBOARD, KeyCode.EMOJI, KeyCode.VOICE_INPUT, KeyCode.TEXT_FIX), returnKeyPopups())
+            // the second Text Fix button does not need the first one
+            prefs.edit { putBoolean(Settings.PREF_TEXT_FIX_ENABLED, false).putBoolean(Settings.PREF_TEXT_FIX_2_ENABLED, true) }
+            assertEquals(listOf(KeyCode.CLIPBOARD, KeyCode.EMOJI, KeyCode.VOICE_INPUT, KeyCode.TEXT_FIX_2), returnKeyPopups())
+        } finally {
+            prefs.edit {
+                remove(Settings.PREF_VOICE_INPUT_ENABLED).remove(Settings.PREF_TEXT_FIX_ENABLED).remove(Settings.PREF_TEXT_FIX_2_ENABLED)
+            }
+        }
     }
 
     @Test fun `dvorak has 4 rows`() {

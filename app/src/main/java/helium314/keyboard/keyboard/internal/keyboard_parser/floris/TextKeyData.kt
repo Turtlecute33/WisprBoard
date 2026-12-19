@@ -271,13 +271,18 @@ sealed interface KeyData : AbstractKeyData {
             val onDeviceEngine = SpeechEngine.fromPref(
                 prefs.getString(Settings.PREF_VOICE_SPEECH_ENGINE, Defaults.PREF_VOICE_SPEECH_ENGINE)
             ) == SpeechEngine.ON_DEVICE
-            if (!traditionalEnabled && !onDeviceEngine) {
+            // A feature that is off has no button here (the toolbar hides its mic in the same way).
+            val voiceEnabled = Settings.getInstance().current.mShowsVoiceInputKey
+            if (!voiceEnabled || (!traditionalEnabled && !onDeviceEngine)) {
                 present.remove("!icon/shortcut_key|!code/key_voice_input")
             }
-            // Pull in the optional second text-fix entry only when its pref is on AND the
-            // primary text-fix slot is present (otherwise the variant has nothing to anchor to).
-            if (Settings.getInstance().current.mTextFix2Enabled
-                && "!icon/text_fix_key|!code/key_text_fix" in present) {
+            // Pull in the optional second text-fix entry only when its pref is on AND the popup
+            // has a text-fix slot (otherwise the variant has nothing to anchor to).
+            val textFix = "!icon/text_fix_key|!code/key_text_fix"
+            val hasTextFixSlot = textFix in present
+            if (!prefs.getBoolean(Settings.PREF_TEXT_FIX_ENABLED, Defaults.PREF_TEXT_FIX_ENABLED))
+                present.remove(textFix)
+            if (Settings.getInstance().current.mTextFix2Enabled && hasTextFixSlot) {
                 val tf2 = "!icon/text_fix_2_key|!code/key_text_fix_2"
                 if (tf2 !in present) present.add(tf2)
             }
@@ -292,14 +297,14 @@ sealed interface KeyData : AbstractKeyData {
                 // Both providers' transcription endpoints are unreachable on this engine by
                 // design: picking on-device means nothing spoken leaves the phone.
                 present.remove(stt)
-            } else if (sttEnabled) {
+            } else if (sttEnabled && voiceEnabled) {
                 if (stt !in present) present.add(stt)
             }
             // No Text Fix or Translate on a locked device (clipboard is removed above). Dictation
             // stays: it works on the lock screen by design (Vault). Do not return early when the
             // list is empty, so that the rebuild below removes them.
             if (deviceLocked) present.removeAll { it.startsWith("!icon/text_fix") || it.startsWith("!icon/translate") }
-            else if (present.isEmpty()) return
+            if (popupKeys.none { it in entries }) return
 
             val orderPref = Settings.getInstance().current.mActionPopupOrder ?: ""
             val seen = mutableSetOf<String>()
