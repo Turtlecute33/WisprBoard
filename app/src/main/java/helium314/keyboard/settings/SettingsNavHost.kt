@@ -19,7 +19,6 @@ import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.getTransitionAnimationScale
 import helium314.keyboard.settings.screens.AboutScreen
-import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
@@ -34,12 +33,10 @@ import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
-import helium314.keyboard.settings.screens.TextFixScreen
-import helium314.keyboard.settings.screens.TranslateScreen
-import helium314.keyboard.settings.screens.VoiceScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicLong
+import helium314.keyboard.settings.screens.AiScreen
 
 @Composable
 fun SettingsNavHost(
@@ -68,20 +65,13 @@ fun SettingsNavHost(
     ) {
         composable(SettingsDestination.Settings) {
             MainSettingsScreen(
-                onClickAbout = { navController.navigate(SettingsDestination.About) },
-                onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
-                onClickPreferences = { navController.navigate(SettingsDestination.Preferences) },
-                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
-                onClickVoice = { navController.navigate(SettingsDestination.Voice) },
-                onClickTextFix = { navController.navigate(SettingsDestination.TextFix) },
-                onClickTranslate = { navController.navigate(SettingsDestination.Translate) },
-                onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
-                onClickDataGathering = { navController.navigate(SettingsDestination.DataGathering) },
-                onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
-                onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
                 onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
-                onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
-                onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
+                onClickTyping = { navController.navigate(SettingsDestination.TextCorrection) },
+                onClickKeys = { navController.navigate(SettingsDestination.Preferences) },
+                onClickLook = { navController.navigate(SettingsDestination.Appearance) },
+                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
+                onClickAi = { navController.navigate(SettingsDestination.Voice) },
+                onClickAbout = { navController.navigate(SettingsDestination.About) },
                 onClickBack = ::goBack,
             )
         }
@@ -98,13 +88,7 @@ fun SettingsNavHost(
             ToolbarScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Voice) {
-            VoiceScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.TextFix) {
-            TextFixScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Translate) {
-            TranslateScreen(onClickBack = ::goBack)
+            AiScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
@@ -118,9 +102,6 @@ fun SettingsNavHost(
         composable(SettingsDestination.DataReview) {
             ReviewScreen(onClickBack = ::goBack)
         }*/
-        composable(SettingsDestination.Advanced) {
-            AdvancedSettingsScreen(onClickBack = ::goBack)
-        }
         composable(SettingsDestination.Debug) {
             DebugScreen(onClickBack = ::goBack)
         }
@@ -182,16 +163,14 @@ data class SettingsNavigationRequest(
 object SettingsDestination {
     const val Settings = "settings"
     const val About = "about"
-    const val TextCorrection = "text_correction"
-    const val Preferences = "preferences"
-    const val Toolbar = "toolbar"
-    const val Voice = "voice"
-    const val TextFix = "text_fix"
-    const val Translate = "translate"
+    // The names are from the screens before the new order of the settings.
+    const val TextCorrection = "text_correction" // Typing
+    const val Preferences = "preferences" // Keys
+    const val Toolbar = "toolbar" // Toolbar & clipboard
+    const val Voice = "voice" // AI
     const val GestureTyping = "gesture_typing"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)
-    const val Advanced = "advanced"
     const val Debug = "debug"
     const val Appearance = "appearance"
     const val Colors = "colors/"

@@ -30,6 +30,9 @@ import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.rememberBooleanPreferenceState
 import helium314.keyboard.settings.preferences.SwitchPreferenceWithEmojiDictWarning
 import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.preferences.rememberStringPreferenceState
+import helium314.keyboard.settings.MoreOptions
 
 @Composable
 fun PreferencesScreen(
@@ -39,55 +42,61 @@ fun PreferencesScreen(
     val vibrateOn by rememberBooleanPreferenceState(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON)
     val soundOn by rememberBooleanPreferenceState(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON)
     val showNumberRow by rememberBooleanPreferenceState(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW)
-    val clipboardHistoryEnabled by rememberBooleanPreferenceState(
-        Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
-        Defaults.PREF_ENABLE_CLIPBOARD_HISTORY
-    )
+    val horizontalSwipe by rememberStringPreferenceState(Settings.PREF_SPACE_HORIZONTAL_SWIPE, Defaults.PREF_SPACE_HORIZONTAL_SWIPE)
+    val verticalSwipe by rememberStringPreferenceState(Settings.PREF_SPACE_VERTICAL_SWIPE, Defaults.PREF_SPACE_VERTICAL_SWIPE)
+    val hasVibrator = AudioAndHapticFeedbackManager.getInstance().hasVibrator()
     val items = listOf(
-        R.string.settings_category_input,
+        Settings.PREF_SHOW_NUMBER_ROW,
         Settings.PREF_SHOW_HINTS,
-        if (showHints)
-            Settings.PREF_POPUP_KEYS_LABELS_ORDER else null,
+        Settings.PREF_POPUP_ON,
+        if (hasVibrator) Settings.PREF_VIBRATE_ON else null,
+        if (vibrateOn) Settings.PREF_VIBRATION_INTENSITY else null,
+        Settings.PREF_SOUND_ON,
+        if (soundOn) Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
+        Settings.PREF_SHOW_EMOJI_KEY,
+        Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY,
+        Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+        Settings.PREF_SPACE_HORIZONTAL_SWIPE,
+        Settings.PREF_SPACE_VERTICAL_SWIPE,
+        Settings.PREF_DELETE_SWIPE,
+        MoreOptions,
+        R.string.settings_category_hints_popups,
+        if (showHints) Settings.PREF_POPUP_KEYS_LABELS_ORDER else null,
         Settings.PREF_POPUP_KEYS_ORDER,
-        Settings.PREF_ACTION_POPUP_ORDER,
+        Settings.PREF_MORE_POPUP_KEYS,
         Settings.PREF_SHOW_POPUP_HINTS,
         Settings.PREF_SHOW_TLD_POPUP_KEYS,
-        Settings.PREF_POPUP_ON,
-        Settings.PREF_KEY_PRESS_RIPPLE,
-        if (AudioAndHapticFeedbackManager.getInstance().hasVibrator())
-            Settings.PREF_VIBRATE_ON else null,
-        if (vibrateOn)
-            Settings.PREF_VIBRATION_DURATION_SETTINGS else null,
-        if (vibrateOn)
-            Settings.PREF_VIBRATION_INTENSITY else null,
-        if (vibrateOn)
-            Settings.PREF_VIBRATE_IN_DND_MODE else null,
-        if (AudioAndHapticFeedbackManager.getInstance().hasVibrator())
-            Settings.PREF_POPUP_DRAG_HAPTIC else null,
-        Settings.PREF_SOUND_ON,
-        if (soundOn)
-            Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
-        Settings.PREF_SAVE_SUBTYPE_PER_APP,
+        Settings.PREF_REMOVE_REDUNDANT_POPUPS,
         Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
+        R.string.settings_category_feedback,
+        Settings.PREF_KEY_PRESS_RIPPLE,
+        if (vibrateOn) Settings.PREF_VIBRATION_DURATION_SETTINGS else null,
+        if (vibrateOn) Settings.PREF_VIBRATE_IN_DND_MODE else null,
+        if (hasVibrator) Settings.PREF_POPUP_DRAG_HAPTIC else null,
         R.string.settings_category_additional_keys,
-        Settings.PREF_SHOW_NUMBER_ROW,
         if (SubtypeSettings.getEnabledSubtypes(true).any { it.locale().language in localesWithLocalizedNumberRow })
             Settings.PREF_LOCALIZED_NUMBER_ROW else null,
-        if (showHints && showNumberRow)
-            Settings.PREF_SHOW_NUMBER_ROW_HINTS else null,
-        if (!showNumberRow)
-            Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS else null,
-        Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY,
+        if (showHints && showNumberRow) Settings.PREF_SHOW_NUMBER_ROW_HINTS else null,
+        if (!showNumberRow) Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS else null,
         Settings.PREF_LANGUAGE_SWITCH_KEY,
-        Settings.PREF_SHOW_EMOJI_KEY,
-        Settings.PREF_REMOVE_REDUNDANT_POPUPS,
-        R.string.settings_category_clipboard_history,
-        Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
-        if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null
+        Settings.PREF_CUSTOM_CURRENCY_KEY,
+        Settings.PREF_TIMESTAMP_FORMAT,
+        SettingsWithoutKey.SECONDARY_LAYOUTS,
+        R.string.settings_category_switching,
+        if (horizontalSwipe == "switch_language" || verticalSwipe == "switch_language")
+            Settings.PREF_LANGUAGE_SWIPE_DISTANCE else null,
+        Settings.PREF_SPACE_TO_CHANGE_LANG,
+        Settings.PREF_SAVE_SUBTYPE_PER_APP,
+        Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD,
+        Settings.PREF_ABC_AFTER_SYMBOL_SPACE,
+        Settings.PREF_ABC_AFTER_NUMPAD_SPACE,
+        Settings.PREF_ABC_AFTER_EMOJI,
+        Settings.PREF_ABC_AFTER_CLIP,
+        Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_preferences),
+        title = stringResource(R.string.settings_screen_keys),
         settings = items
     )
 }

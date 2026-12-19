@@ -17,6 +17,7 @@ import helium314.keyboard.settings.screens.createToolbarSettings
 import helium314.keyboard.settings.screens.createTextFixSettings
 import helium314.keyboard.settings.screens.createTranslateSettings
 import helium314.keyboard.settings.screens.createVoiceSettings
+import helium314.keyboard.settings.screens.createLinkSettings
 
 class SettingsContainer(context: Context) {
     private val list = createSettings(context)
@@ -119,7 +120,7 @@ private fun String.hasWordStartingWith(term: String): Boolean {
 private fun createSettings(context: Context) = createAboutSettings(context) + createAppearanceSettings(context) +
         createCorrectionSettings(context) + createPreferencesSettings(context) + createToolbarSettings(context) +
         createVoiceSettings(context) + createTextFixSettings(context) + createTranslateSettings(context) +
-        createLayoutSettings(context) + createAdvancedSettings(context) +
+        createLayoutSettings(context) + createAdvancedSettings(context) + createLinkSettings(context) +
         if (JniUtils.sHaveGestureLib) createGestureTypingSettings(context) else emptyList()
 
 object SettingsWithoutKey {
@@ -141,4 +142,7 @@ object SettingsWithoutKey {
     const val BACKGROUND_IMAGE_LANDSCAPE = "background_image_landscape"
     const val CUSTOM_FONT = "custom_font"
     const val CUSTOM_EMOJI_FONT = "custom_emoji_font"
+    const val SECONDARY_LAYOUTS = "screen_secondary_layouts"
+    const val GESTURE_TYPING = "screen_gesture_typing"
+    const val GESTURE_DATA = "screen_gesture_data"
 }

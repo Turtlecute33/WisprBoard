@@ -28,34 +28,6 @@ import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.settings.preferences.rememberBooleanPreferenceState
 import helium314.keyboard.settings.preferences.rememberStringPreferenceState
 
-@Composable
-fun TranslateScreen(
-    onClickBack: () -> Unit,
-) {
-    val enabled by rememberBooleanPreferenceState(
-        Settings.PREF_TRANSLATE_ENABLED,
-        Defaults.PREF_TRANSLATE_ENABLED
-    )
-    val model by rememberStringPreferenceState(Settings.PREF_TRANSLATE_MODEL, Defaults.PREF_TRANSLATE_MODEL)
-    val providerPref by rememberStringPreferenceState(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER)
-    val provider = AiProvider.fromPref(providerPref)
-
-    SearchSettingsScreen(
-        onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_translate),
-        settings = listOf(
-            Settings.PREF_TRANSLATE_ENABLED,
-            if (enabled) Settings.PREF_TRANSLATE_LANGUAGES else null,
-            if (enabled) Settings.PREF_AI_PROVIDER else null,
-            if (enabled) provider.apiKeyPrefKey() else null,
-            if (enabled && provider == AiProvider.OPENROUTER) Settings.PREF_OPENROUTER_ZDR_ENABLED else null,
-            if (enabled) Settings.PREF_TRANSLATE_MODEL else null,
-            if (enabled && model == "custom") Settings.PREF_TRANSLATE_MODEL_CUSTOM else null,
-            if (enabled) Settings.PREF_TRANSLATE_PROMPT else null,
-        )
-    )
-}
-
 fun createTranslateSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_TRANSLATE_ENABLED, R.string.translate_enabled, R.string.translate_enabled_summary) {
         // No skip: the Translate disclosure names the clipboard, so it shows also when Text Fix is on.
@@ -103,14 +75,3 @@ fun createTranslateSettings(context: Context) = listOf(
         )
     },
 )
-
-@Preview
-@Composable
-private fun Preview() {
-    initPreview(LocalContext.current)
-    Theme(previewDark) {
-        Surface {
-            TranslateScreen { }
-        }
-    }
-}

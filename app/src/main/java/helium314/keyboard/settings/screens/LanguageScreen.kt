@@ -60,6 +60,8 @@ import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.latin.utils.previewDark
 import java.util.Locale
+import helium314.keyboard.latin.utils.NextScreenIcon
+import androidx.annotation.StringRes
 
 @Composable
 fun LanguageScreen(
@@ -83,7 +85,7 @@ fun LanguageScreen(
         onClickBack = onClickBack,
         title = {
             Column {
-                Text(stringResource(R.string.language_and_layouts_title))
+                Text(stringResource(R.string.settings_screen_languages))
                 Text(stringResource(
                     R.string.text_tap_languages),
                     style = MaterialTheme.typography.bodyMedium,
@@ -96,11 +98,32 @@ fun LanguageScreen(
                 subtype.displayName().replace("(", "")
                     .splitOnWhitespace().any { it.startsWith(term, true) }
             }
-            // null is the multilingual typing row, the first row when there is no search
+            // null is the top of the list when there is no search: multilingual typing and the dictionaries
             if (term.isBlank()) listOf(null) + subtypes else subtypes
         },
-        itemContent = { if (it == null) MultilingualRow(combined) else SubtypeRow(it, it in enabledSubtypes) }
+        itemContent = {
+            if (it == null) Column {
+                MultilingualRow(combined)
+                LinkRow(R.string.dictionary_settings_category) { SettingsDestination.navigateTo(SettingsDestination.Dictionaries) }
+                LinkRow(R.string.edit_personal_dictionary) { SettingsDestination.navigateTo(SettingsDestination.PersonalDictionaries) }
+            } else SubtypeRow(it, it in enabledSubtypes)
+        }
     )
+}
+
+/** A row that opens a different screen. */
+@Composable
+private fun LinkRow(@StringRes title: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        NextScreenIcon()
+    }
 }
 
 /** The entry to multilingual typing: shows the languages that are typed together and opens the dialog. */

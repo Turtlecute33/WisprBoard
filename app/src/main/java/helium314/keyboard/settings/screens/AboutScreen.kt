@@ -50,27 +50,47 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import androidx.core.content.edit
 import java.util.Locale
+import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
+import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
+import helium314.keyboard.settings.preferences.rememberBooleanPreferenceState
+import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.settings.Settings
+import android.os.Build
+import helium314.keyboard.settings.MoreOptions
 
 @Composable
 fun AboutScreen(
     onClickBack: () -> Unit,
 ) {
+    val showDebugSettings by rememberBooleanPreferenceState(
+        DebugSettings.PREF_SHOW_DEBUG_SETTINGS,
+        Defaults.PREF_SHOW_DEBUG_SETTINGS
+    )
     val items = listOf(
+        SettingsWithoutKey.BACKUP_RESTORE,
+        R.string.settings_screen_about,
         SettingsWithoutKey.APP,
         SettingsWithoutKey.VERSION,
         SettingsWithoutKey.LICENSE,
         SettingsWithoutKey.HIDDEN_FEATURES,
         SettingsWithoutKey.GITHUB_WIKI,
         SettingsWithoutKey.GITHUB,
-        SettingsWithoutKey.SAVE_LOG,
         R.string.settings_category_support,
         SettingsWithoutKey.SUPPORT_DONATE,
         SettingsWithoutKey.SUPPORT_X,
         SettingsWithoutKey.SUPPORT_NOSTR,
+        MoreOptions,
+        SettingsWithoutKey.SAVE_LOG,
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) Settings.PREF_SHOW_SETUP_WIZARD_ICON else null,
+        if (BuildConfig.DEBUG || showDebugSettings) SettingsWithoutKey.DEBUG_SETTINGS else null,
+        // no entry when the data gathering phase ended more than two weeks ago
+        if (BuildConfig.ENABLE_GESTURE_DATA_GATHERING && JniUtils.sHaveGestureLib
+            && System.currentTimeMillis() < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS)
+            SettingsWithoutKey.GESTURE_DATA else null,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_about),
+        title = stringResource(R.string.settings_screen_backup_about),
         settings = items
     )
 }

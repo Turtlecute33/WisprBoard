@@ -34,6 +34,12 @@ import helium314.keyboard.settings.preferences.preferenceGroupPositions
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
 import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
+import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.Setting
+import android.content.Context
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 
 /** One row on the main settings screen: a screen to open, its icon, and an optional summary. */
 private class MainEntry(
@@ -45,20 +51,13 @@ private class MainEntry(
 
 @Composable
 fun MainSettingsScreen(
-    onClickAbout: () -> Unit,
-    onClickTextCorrection: () -> Unit,
-    onClickPreferences: () -> Unit,
-    onClickToolbar: () -> Unit,
-    onClickVoice: () -> Unit,
-    onClickTextFix: () -> Unit,
-    onClickTranslate: () -> Unit,
-    onClickGestureTyping: () -> Unit,
-    onClickDataGathering: () -> Unit,
-    onClickAdvanced: () -> Unit,
-    onClickAppearance: () -> Unit,
     onClickLanguage: () -> Unit,
-    onClickLayouts: () -> Unit,
-    onClickDictionaries: () -> Unit,
+    onClickTyping: () -> Unit,
+    onClickKeys: () -> Unit,
+    onClickLook: () -> Unit,
+    onClickToolbar: () -> Unit,
+    onClickAi: () -> Unit,
+    onClickAbout: () -> Unit,
     onClickBack: () -> Unit,
 ) {
     SearchSettingsScreen(
@@ -67,34 +66,24 @@ fun MainSettingsScreen(
         settings = emptyList(),
     ) {
         val enabledSubtypes = SubtypeSettings.getEnabledSubtypes(true)
-        // Built as data first so the rows can be grouped into one rounded card. Two of them are
-        // conditional, so the positions have to come from the list that is actually shown — a
-        // hardcoded "last row is the bottom corner" would round the wrong row on a build without
-        // the gesture library.
-        val entries = buildList {
-            add(MainEntry(R.string.language_and_layouts_title, R.drawable.ic_settings_languages, onClickLanguage,
-                enabledSubtypes.joinToString(", ") { it.displayName() }))
-            add(MainEntry(R.string.settings_screen_preferences, R.drawable.ic_settings_preferences, onClickPreferences))
-            add(MainEntry(R.string.settings_screen_appearance, R.drawable.ic_settings_appearance, onClickAppearance))
-            add(MainEntry(R.string.settings_screen_toolbar, R.drawable.ic_settings_toolbar, onClickToolbar))
-            add(MainEntry(R.string.settings_screen_voice, R.drawable.sym_keyboard_voice_rounded, onClickVoice))
-            add(MainEntry(R.string.settings_screen_text_fix, R.drawable.ic_text_fix, onClickTextFix))
-            add(MainEntry(R.string.settings_screen_translate, R.drawable.ic_translate, onClickTranslate))
-            if (JniUtils.sHaveGestureLib)
-                add(MainEntry(R.string.settings_screen_gesture, R.drawable.ic_settings_gesture, onClickGestureTyping))
-            // we don't even show the menu if data gathering phase ended more than 2 weeks ago
-            if (BuildConfig.ENABLE_GESTURE_DATA_GATHERING
-                && JniUtils.sHaveGestureLib
-                && System.currentTimeMillis() < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS
-            )
-                add(MainEntry(R.string.gesture_data_screen, R.drawable.ic_settings_gesture, onClickDataGathering))
-            add(MainEntry(R.string.settings_screen_correction, R.drawable.ic_settings_correction, onClickTextCorrection))
-            add(MainEntry(R.string.settings_screen_secondary_layouts, R.drawable.ic_ime_switcher, onClickLayouts))
-            add(MainEntry(R.string.dictionary_settings_category, R.drawable.ic_dictionary, onClickDictionaries))
-            add(MainEntry(R.string.settings_screen_advanced, R.drawable.ic_settings_advanced, onClickAdvanced))
-            add(MainEntry(R.string.settings_screen_about, R.drawable.ic_settings_about, onClickAbout))
-        }
-        val positions = preferenceGroupPositions(entries) { false }
+        // Three cards: the keyboard, the AI features, the app. null is the gap between two cards.
+        val entries = listOf(
+            MainEntry(R.string.settings_screen_languages, R.drawable.ic_settings_languages, onClickLanguage,
+                enabledSubtypes.joinToString(", ") { it.displayName() }),
+            MainEntry(R.string.settings_screen_typing, R.drawable.ic_settings_correction, onClickTyping,
+                stringResource(R.string.settings_screen_typing_summary)),
+            MainEntry(R.string.settings_screen_keys, R.drawable.ic_settings_preferences, onClickKeys,
+                stringResource(R.string.settings_screen_keys_summary)),
+            MainEntry(R.string.settings_screen_look, R.drawable.ic_settings_appearance, onClickLook,
+                stringResource(R.string.settings_screen_look_summary)),
+            MainEntry(R.string.settings_screen_toolbar_clipboard, R.drawable.ic_settings_toolbar, onClickToolbar),
+            null,
+            MainEntry(R.string.settings_screen_ai, R.drawable.ic_text_fix, onClickAi,
+                stringResource(R.string.settings_screen_ai_summary)),
+            null,
+            MainEntry(R.string.settings_screen_backup_about, R.drawable.ic_settings_about, onClickAbout),
+        )
+        val positions = preferenceGroupPositions(entries) { it == null }
         Scaffold(contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) { innerPadding ->
             Column(
                 Modifier.verticalScroll(rememberScrollState())
@@ -104,7 +93,9 @@ fun MainSettingsScreen(
                     .padding(vertical = PreferenceListVerticalPadding)
             ) {
                 entries.forEachIndexed { index, entry ->
-                    PreferenceGroupSurface(positions[index]) {
+                    if (entry == null) {
+                        Spacer(Modifier.height(PreferenceListVerticalPadding))
+                    } else PreferenceGroupSurface(positions[index]) {
                         Preference(
                             name = stringResource(entry.title),
                             description = entry.description,
@@ -118,13 +109,40 @@ fun MainSettingsScreen(
     }
 }
 
+/** Rows in the "More options" of a screen that open a different screen. */
+fun createLinkSettings(context: Context) = listOfNotNull(
+    Setting(context, SettingsWithoutKey.SECONDARY_LAYOUTS, R.string.settings_screen_secondary_layouts) {
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.Layouts) },
+        ) { NextScreenIcon() }
+    },
+    if (JniUtils.sHaveGestureLib)
+        Setting(context, SettingsWithoutKey.GESTURE_TYPING, R.string.settings_screen_gesture) {
+            Preference(
+                name = it.title,
+                onClick = { SettingsDestination.navigateTo(SettingsDestination.GestureTyping) },
+            ) { NextScreenIcon() }
+        }
+    else null,
+    // the screen is only in the builds that gather gesture data
+    if (BuildConfig.ENABLE_GESTURE_DATA_GATHERING && JniUtils.sHaveGestureLib)
+        Setting(context, SettingsWithoutKey.GESTURE_DATA, R.string.gesture_data_screen) {
+            Preference(
+                name = it.title,
+                onClick = { SettingsDestination.navigateTo(SettingsDestination.DataGathering) },
+            ) { NextScreenIcon() }
+        }
+    else null,
+)
+
 @Preview
 @Composable
 private fun PreviewScreen() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

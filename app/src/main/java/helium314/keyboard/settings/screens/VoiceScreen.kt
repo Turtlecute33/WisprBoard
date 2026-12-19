@@ -81,9 +81,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import helium314.keyboard.settings.MoreOptions
 
+/**
+ * The AI screen. Voice input, Text Fix and Translate use one provider and one API key, which show
+ * one time at the start. Then each feature has its switch and its main settings.
+ */
 @Composable
-fun VoiceScreen(
+fun AiScreen(
     onClickBack: () -> Unit,
 ) {
     val voiceInputEnabled by rememberBooleanPreferenceState(
@@ -114,10 +119,14 @@ fun VoiceScreen(
         Settings.PREF_VOICE_POLISH_MODEL,
         Defaults.PREF_VOICE_POLISH_MODEL
     )
-
+    val textFixEnabled by rememberBooleanPreferenceState(Settings.PREF_TEXT_FIX_ENABLED, Defaults.PREF_TEXT_FIX_ENABLED)
+    val textFix2Enabled by rememberBooleanPreferenceState(Settings.PREF_TEXT_FIX_2_ENABLED, Defaults.PREF_TEXT_FIX_2_ENABLED)
+    val textFixModel by rememberStringPreferenceState(Settings.PREF_TEXT_FIX_MODEL, Defaults.PREF_TEXT_FIX_MODEL)
+    val translateEnabled by rememberBooleanPreferenceState(Settings.PREF_TRANSLATE_ENABLED, Defaults.PREF_TRANSLATE_ENABLED)
+    val translateModel by rememberStringPreferenceState(Settings.PREF_TRANSLATE_MODEL, Defaults.PREF_TRANSLATE_MODEL)
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_voice),
+        title = stringResource(R.string.settings_screen_ai),
         // Remembered so the list (and the key/position maps SearchScreen derives from it) is only
         // rebuilt when one of the observed preference states actually changes, not on every
         // recomposition of this screen.
@@ -132,8 +141,13 @@ fun VoiceScreen(
             voiceAutoStop,
             autoPolishEnabled,
             polishModel,
+            textFixEnabled,
+            textFix2Enabled,
+            textFixModel,
+            translateEnabled,
+            translateModel,
         ) {
-            buildVoiceScreenItems(
+            buildAiScreenItems(
                 voiceInputEnabled = voiceInputEnabled,
                 voiceModel = voiceModel,
                 sttModel = sttModel,
@@ -144,12 +158,17 @@ fun VoiceScreen(
                 voiceAutoStop = voiceAutoStop,
                 autoPolishEnabled = autoPolishEnabled,
                 polishModel = polishModel,
+                textFixEnabled = textFixEnabled,
+                textFix2Enabled = textFix2Enabled,
+                textFixModel = textFixModel,
+                translateEnabled = translateEnabled,
+                translateModel = translateModel,
             )
         }
     )
 }
 
-internal fun buildVoiceScreenItems(
+internal fun buildAiScreenItems(
     voiceInputEnabled: Boolean,
     voiceModel: String,
     sttModel: String = Defaults.PREF_VOICE_STT_MODEL,
@@ -161,26 +180,53 @@ internal fun buildVoiceScreenItems(
     autoPolishEnabled: Boolean = Defaults.PREF_VOICE_AUTO_POLISH_ENABLED,
     polishModel: String = Defaults.PREF_VOICE_POLISH_MODEL,
     onDeviceSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    textFixEnabled: Boolean = Defaults.PREF_TEXT_FIX_ENABLED,
+    textFix2Enabled: Boolean = Defaults.PREF_TEXT_FIX_2_ENABLED,
+    textFixModel: String = Defaults.PREF_TEXT_FIX_MODEL,
+    translateEnabled: Boolean = Defaults.PREF_TRANSLATE_ENABLED,
+    translateModel: String = Defaults.PREF_TRANSLATE_MODEL,
 ): List<Any?> {
     // Everything from the provider key down to auto-polish describes a network request. The
     // on-device engine makes none, so showing those rows would offer settings that cannot apply.
     val cloud = voiceInputEnabled && speechEngine == SpeechEngine.CLOUD
+    // Both Text Fix buttons use the provider, key, ZDR and model rows; only the prompt is per button (UX-015).
+    val textFix = textFixEnabled || textFix2Enabled
+    // The provider rows show when a feature that is on sends requests to the provider.
+    val usesProvider = cloud || textFix || translateEnabled
     return listOf(
+        if (usesProvider) R.string.settings_category_ai_provider else null,
+        if (usesProvider) Settings.PREF_AI_PROVIDER else null,
+        if (usesProvider) provider.apiKeyPrefKey() else null,
+        if (usesProvider && provider == AiProvider.OPENROUTER) Settings.PREF_OPENROUTER_ZDR_ENABLED else null,
+        if (cloud) Settings.PREF_VOICE_ACTION_TEST_KEY else null,
+
+        R.string.settings_screen_voice,
         Settings.PREF_VOICE_INPUT_ENABLED,
         // Below Android 12 the on-device engine cannot work. Keep the row if it is stored, as a way back.
         if (voiceInputEnabled && (onDeviceSupported || speechEngine != SpeechEngine.CLOUD)) Settings.PREF_VOICE_SPEECH_ENGINE else null,
-        if (cloud) Settings.PREF_AI_PROVIDER else null,
-        if (cloud) provider.apiKeyPrefKey() else null,
-        if (cloud && provider == AiProvider.OPENROUTER) Settings.PREF_OPENROUTER_ZDR_ENABLED else null,
-        // Both providers: PayPerQ obeys the switch on text requests (Text Fix, Translate, auto-polish).
-        if (cloud) Settings.PREF_AI_ALLOW_REASONING else null,
-        if (cloud) Settings.PREF_VOICE_ACTION_TEST_KEY else null,
-        // Traditional voice (chat-audio) subsection — independent of STT below.
-        if (cloud) R.string.voice_traditional_category else null,
-        if (cloud) Settings.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_MODEL else null,
         if (cloud && traditionalEnabled && voiceModel == "custom") Settings.PREF_VOICE_MODEL_CUSTOM else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_ACTION_PROMPT_PRESET else null,
+        if (voiceInputEnabled) Settings.PREF_VOICE_MAX_DURATION_SECONDS else null,
+
+        R.string.settings_screen_text_fix,
+        Settings.PREF_TEXT_FIX_ENABLED,
+        if (textFix) Settings.PREF_TEXT_FIX_MODEL else null,
+        if (textFix && textFixModel == "custom") Settings.PREF_TEXT_FIX_MODEL_CUSTOM else null,
+        if (textFixEnabled) Settings.PREF_TEXT_FIX_PROMPT else null,
+
+        R.string.settings_screen_translate,
+        Settings.PREF_TRANSLATE_ENABLED,
+        if (translateEnabled) Settings.PREF_TRANSLATE_LANGUAGES else null,
+        if (translateEnabled) Settings.PREF_TRANSLATE_MODEL else null,
+        if (translateEnabled && translateModel == "custom") Settings.PREF_TRANSLATE_MODEL_CUSTOM else null,
+
+        MoreOptions,
+        // Both providers: PayPerQ obeys the switch on text requests (Text Fix, Translate, auto-polish).
+        if (usesProvider) Settings.PREF_AI_ALLOW_REASONING else null,
+        // Traditional voice (chat-audio) subsection — independent of STT below.
+        if (cloud) R.string.voice_traditional_category else null,
+        if (cloud) Settings.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_TRANSCRIPTION_PROMPT else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_TRANSCRIPTION_DICTIONARY else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_EXPECTED_LANGUAGES else null,
@@ -207,13 +253,17 @@ internal fun buildVoiceScreenItems(
         if (voiceInputEnabled) Settings.PREF_VOICE_LANGUAGE_HINT else null,
         if (voiceInputEnabled) Settings.PREF_VOICE_SPACE_HEURISTIC else null,
         if (voiceInputEnabled) Settings.PREF_VOICE_HAPTIC_FEEDBACK else null,
-        if (voiceInputEnabled) Settings.PREF_VOICE_MAX_DURATION_SECONDS else null,
         // The platform recogniser owns the microphone end to end: it applies no capture gain we can
         // set. On Android 12 it decides for itself when the utterance ended; on Android 13+ only
         // Stop or the max duration ends the session (UX-004).
         if (cloud) Settings.PREF_VOICE_MIC_SENSITIVITY else null,
         if (cloud) Settings.PREF_VOICE_AUTO_STOP_SILENCE else null,
         if (cloud && voiceAutoStop) Settings.PREF_VOICE_AUTO_STOP_SILENCE_SECONDS else null,
+        R.string.settings_screen_text_fix,
+        Settings.PREF_TEXT_FIX_2_ENABLED,
+        if (textFix2Enabled) Settings.PREF_TEXT_FIX_2_PROMPT else null,
+        if (translateEnabled) R.string.settings_screen_translate else null,
+        if (translateEnabled) Settings.PREF_TRANSLATE_PROMPT else null,
     )
 }
 
@@ -990,7 +1040,7 @@ private fun Preview() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            VoiceScreen { }
+            AiScreen { }
         }
     }
 }

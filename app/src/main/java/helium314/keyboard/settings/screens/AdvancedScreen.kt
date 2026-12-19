@@ -53,52 +53,6 @@ import helium314.keyboard.settings.preferences.rememberStringPreferenceState
 import helium314.keyboard.latin.utils.previewDark
 import androidx.core.content.edit
 
-@Composable
-fun AdvancedSettingsScreen(
-    onClickBack: () -> Unit,
-) {
-    val horizontalSwipe by rememberStringPreferenceState(Settings.PREF_SPACE_HORIZONTAL_SWIPE, Defaults.PREF_SPACE_HORIZONTAL_SWIPE)
-    val verticalSwipe by rememberStringPreferenceState(Settings.PREF_SPACE_VERTICAL_SWIPE, Defaults.PREF_SPACE_VERTICAL_SWIPE)
-    val showDebugSettings by rememberBooleanPreferenceState(
-        DebugSettings.PREF_SHOW_DEBUG_SETTINGS,
-        Defaults.PREF_SHOW_DEBUG_SETTINGS
-    )
-    val items = listOf(
-        Settings.PREF_ALWAYS_INCOGNITO_MODE,
-        Settings.PREF_KEY_LONGPRESS_TIMEOUT,
-        Settings.PREF_SPACE_HORIZONTAL_SWIPE,
-        Settings.PREF_SPACE_VERTICAL_SWIPE,
-        if (horizontalSwipe == "switch_language"
-            || verticalSwipe == "switch_language")
-            Settings.PREF_LANGUAGE_SWIPE_DISTANCE else null,
-        Settings.PREF_DELETE_SWIPE,
-        Settings.PREF_SPACE_TO_CHANGE_LANG,
-        Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD,
-        Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY,
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) Settings.PREF_SHOW_SETUP_WIZARD_ICON else null,
-        Settings.PREF_ABC_AFTER_SYMBOL_SPACE,
-        Settings.PREF_ABC_AFTER_NUMPAD_SPACE,
-        Settings.PREF_ABC_AFTER_EMOJI,
-        Settings.PREF_ABC_AFTER_CLIP,
-        Settings.PREF_CUSTOM_CURRENCY_KEY,
-        Settings.PREF_MORE_POPUP_KEYS,
-        Settings.PREF_TIMESTAMP_FORMAT,
-        SettingsWithoutKey.BACKUP_RESTORE,
-        if (BuildConfig.DEBUG || showDebugSettings)
-            SettingsWithoutKey.DEBUG_SETTINGS else null,
-        R.string.settings_category_experimental,
-        Settings.PREF_EMOJI_MAX_SDK,
-        Settings.PREF_URL_DETECTION,
-        if (BuildConfig.ALLOW_USER_SUPPLIED_JNI) SettingsWithoutKey.LOAD_GESTURE_LIB else null
-    )
-    SearchSettingsScreen(
-        onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_advanced),
-        settings = items
-    )
-}
-
-@SuppressLint("ApplySharedPref")
 fun createAdvancedSettings(context: Context) = listOfNotNull(
     Setting(context, Settings.PREF_ALWAYS_INCOGNITO_MODE,
         R.string.incognito, R.string.prefs_force_incognito_mode_summary)
@@ -259,14 +213,3 @@ fun createAdvancedSettings(context: Context) = listOfNotNull(
         LoadGestureLibPreference(it)
     } else null,
 )
-
-@Preview
-@Composable
-private fun Preview() {
-    SettingsActivity.settingsContainer = SettingsContainer(LocalContext.current)
-    Theme(previewDark) {
-        Surface {
-            AdvancedSettingsScreen { }
-        }
-    }
-}

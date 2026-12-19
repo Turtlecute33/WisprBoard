@@ -42,6 +42,26 @@
     <string name="toolbar_swipe_down_to_hide_summary">Swipe down on the toolbar to close the keyboard</string>
     <!-- Settings screen title for preferences-->
     <string name="settings_screen_preferences">Preferences</string>
+    <!-- Titles and summaries of the main settings screen, and the row that shows the settings that few users need -->
+    <string name="settings_screen_languages">Languages</string>
+    <string name="settings_screen_typing">Typing</string>
+    <string name="settings_screen_typing_summary">Correction, suggestions, spaces</string>
+    <string name="settings_screen_keys">Keys</string>
+    <string name="settings_screen_keys_summary">Number row, hints, sound, swipes</string>
+    <string name="settings_screen_look">Look</string>
+    <string name="settings_screen_look_summary">Theme, colors, size, font</string>
+    <string name="settings_screen_toolbar_clipboard">Toolbar &amp; clipboard</string>
+    <string name="settings_screen_ai">AI</string>
+    <string name="settings_screen_ai_summary">Voice, Text Fix, Translate</string>
+    <string name="settings_screen_backup_about">Backup &amp; about</string>
+    <string name="settings_more_options">More options</string>
+    <!-- Section titles of the new settings screens -->
+    <string name="settings_category_ai_provider">Provider</string>
+    <string name="settings_category_hints_popups">Hints and popups</string>
+    <string name="settings_category_feedback">Feedback</string>
+    <string name="settings_category_switching">Switching</string>
+    <string name="settings_category_size">Size</string>
+    <string name="settings_category_text">Text</string>
     <!-- Settings screen title for voice input settings -->
     <string name="settings_screen_voice">Voice</string>
     <!-- Settings screen title for gesture typing preferences -->

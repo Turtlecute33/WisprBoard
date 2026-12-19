@@ -42,6 +42,7 @@ import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.settings.preferences.rememberBooleanPreferenceState
 import helium314.keyboard.settings.preferences.rememberStringPreferenceState
 import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.settings.MoreOptions
 
 @Composable
 fun ToolbarScreen(
@@ -49,14 +50,18 @@ fun ToolbarScreen(
 ) {
     val toolbarModeName by rememberStringPreferenceState(Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE)
     val toolbarHidingGlobal by rememberBooleanPreferenceState(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL)
+    val clipboardHistoryEnabled by rememberBooleanPreferenceState(
+        Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
+        Defaults.PREF_ENABLE_CLIPBOARD_HISTORY
+    )
     val items = buildToolbarScreenItems(
         toolbarMode = ToolbarMode.valueOf(toolbarModeName),
         toolbarHidingGlobal = toolbarHidingGlobal,
+        clipboardHistoryEnabled = clipboardHistoryEnabled,
     )
-
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_toolbar),
+        title = stringResource(R.string.settings_screen_toolbar_clipboard),
         settings = items
     )
 }
@@ -64,17 +69,23 @@ fun ToolbarScreen(
 internal fun buildToolbarScreenItems(
     toolbarMode: ToolbarMode,
     toolbarHidingGlobal: Boolean,
+    clipboardHistoryEnabled: Boolean = Defaults.PREF_ENABLE_CLIPBOARD_HISTORY,
 ): List<Any?> {
     // the clipboard panel has no toolbar strip any more, so only the emoji strip is left here
     val secondaryToolbarVisible = toolbarMode != ToolbarMode.HIDDEN || !toolbarHidingGlobal
     return listOf(
         Settings.PREF_TOOLBAR_MODE,
-        if (toolbarMode == ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
-        if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE else null,
         if (toolbarMode == ToolbarMode.EXPANDABLE || toolbarMode == ToolbarMode.TOOLBAR_KEYS)
             Settings.PREF_TOOLBAR_KEYS else null,
         if (toolbarMode == ToolbarMode.EXPANDABLE || toolbarMode == ToolbarMode.SUGGESTION_STRIP)
             Settings.PREF_PINNED_TOOLBAR_KEYS else null,
+        Settings.PREF_ACTION_POPUP_ORDER,
+        R.string.settings_category_clipboard_history,
+        Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
+        if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
+        MoreOptions,
+        if (toolbarMode == ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
+        if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE else null,
         if (secondaryToolbarVisible) Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES else null,
         if (toolbarMode == ToolbarMode.EXPANDABLE) Settings.PREF_QUICK_PIN_TOOLBAR_KEYS else null,
         if (toolbarMode == ToolbarMode.EXPANDABLE) Settings.PREF_AUTO_SHOW_TOOLBAR else null,

@@ -37,41 +37,6 @@ import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.settings.preferences.rememberBooleanPreferenceState
 import helium314.keyboard.settings.preferences.rememberStringPreferenceState
 
-@Composable
-fun TextFixScreen(
-    onClickBack: () -> Unit,
-) {
-    val enabled by rememberBooleanPreferenceState(
-        Settings.PREF_TEXT_FIX_ENABLED,
-        Defaults.PREF_TEXT_FIX_ENABLED
-    )
-    val secondEnabled by rememberBooleanPreferenceState(
-        Settings.PREF_TEXT_FIX_2_ENABLED,
-        Defaults.PREF_TEXT_FIX_2_ENABLED
-    )
-    val model by rememberStringPreferenceState(Settings.PREF_TEXT_FIX_MODEL, Defaults.PREF_TEXT_FIX_MODEL)
-    val providerPref by rememberStringPreferenceState(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER)
-    val provider = AiProvider.fromPref(providerPref)
-    // Both buttons use the provider, key, ZDR and model rows; only the prompt is per button (UX-015).
-    val anyEnabled = enabled || secondEnabled
-
-    SearchSettingsScreen(
-        onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_text_fix),
-        settings = listOf(
-            Settings.PREF_TEXT_FIX_ENABLED,
-            if (anyEnabled) Settings.PREF_AI_PROVIDER else null,
-            if (anyEnabled) provider.apiKeyPrefKey() else null,
-            if (anyEnabled && provider == AiProvider.OPENROUTER) Settings.PREF_OPENROUTER_ZDR_ENABLED else null,
-            if (anyEnabled) Settings.PREF_TEXT_FIX_MODEL else null,
-            if (anyEnabled && model == "custom") Settings.PREF_TEXT_FIX_MODEL_CUSTOM else null,
-            if (enabled) Settings.PREF_TEXT_FIX_PROMPT else null,
-            Settings.PREF_TEXT_FIX_2_ENABLED,
-            if (secondEnabled) Settings.PREF_TEXT_FIX_2_PROMPT else null,
-        )
-    )
-}
-
 /**
  * The enable switch of an AI text feature (a Text Fix button, Translate): it needs secure storage
  * and the privacy disclosure. Each feature has the same gate, because each sends the text on the
@@ -187,14 +152,3 @@ fun createTextFixSettings(context: Context) = listOf(
         )
     },
 )
-
-@Preview
-@Composable
-private fun Preview() {
-    initPreview(LocalContext.current)
-    Theme(previewDark) {
-        Surface {
-            TextFixScreen { }
-        }
-    }
-}

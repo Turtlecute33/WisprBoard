@@ -22,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import helium314.keyboard.settings.MoreOptions
 
 @RunWith(RobolectricTestRunner::class)
 class VoiceScreenLogicTest {
@@ -39,7 +40,7 @@ class VoiceScreenLogicTest {
 
     @Test
     fun voiceItemsHideConfigurationWhenVoiceInputIsDisabled() {
-        val items = buildVoiceScreenItems(
+        val items = buildAiScreenItems(
             voiceInputEnabled = false,
             voiceModel = "mistralai/voxtral-small-24b-2507",
         )
@@ -54,11 +55,11 @@ class VoiceScreenLogicTest {
 
     @Test
     fun voiceItemsShowCustomModelOnlyWhenSelected() {
-        val regularModelItems = buildVoiceScreenItems(
+        val regularModelItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
         )
-        val customModelItems = buildVoiceScreenItems(
+        val customModelItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "custom",
         )
@@ -75,19 +76,19 @@ class VoiceScreenLogicTest {
 
     @Test
     fun voiceItemsShowSttModelOnlyWhenDedicatedSttIsEnabled() {
-        val sttOffItems = buildVoiceScreenItems(
+        val sttOffItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             provider = AiProvider.OPENROUTER,
             sttEnabled = false,
         )
-        val sttOnItems = buildVoiceScreenItems(
+        val sttOnItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             provider = AiProvider.OPENROUTER,
             sttEnabled = true,
         )
-        val customSttItems = buildVoiceScreenItems(
+        val customSttItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             sttModel = "custom",
@@ -113,7 +114,7 @@ class VoiceScreenLogicTest {
         // Disabling the chat-audio button should hide its dependent rows (model, prompt,
         // dictionary, expected languages) so the screen stops asking the user to configure a
         // path they explicitly turned off, while leaving STT settings untouched.
-        val traditionalOffItems = buildVoiceScreenItems(
+        val traditionalOffItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             provider = AiProvider.OPENROUTER,
@@ -132,7 +133,7 @@ class VoiceScreenLogicTest {
 
     @Test
     fun voiceItemsUsePayPerQKeyAndHideOpenRouterZdrWhenPayPerQSelected() {
-        val items = buildVoiceScreenItems(
+        val items = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "nova-3",
             provider = AiProvider.PAYPERQ,
@@ -208,12 +209,12 @@ class VoiceScreenLogicTest {
 
     @Test
     fun speechEngineRowIsHiddenWithoutOnDeviceSupportUnlessAnEngineIsStored() {
-        val unsupported = buildVoiceScreenItems(
+        val unsupported = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "custom",
             onDeviceSupported = false,
         )
-        val storedOnDevice = buildVoiceScreenItems(
+        val storedOnDevice = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "custom",
             speechEngine = SpeechEngine.ON_DEVICE,
@@ -225,12 +226,12 @@ class VoiceScreenLogicTest {
 
     @Test
     fun voiceItemsShowAutoStopDurationOnlyWhenEnabled() {
-        val autoStopOffItems = buildVoiceScreenItems(
+        val autoStopOffItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             voiceAutoStop = false,
         )
-        val autoStopOnItems = buildVoiceScreenItems(
+        val autoStopOnItems = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             voiceAutoStop = true,
@@ -275,7 +276,7 @@ class VoiceScreenLogicTest {
     fun onDeviceEngineHidesEveryCloudProviderSetting() {
         // The on-device engine issues no network request at all, so every row that configures one
         // must disappear — otherwise the screen implies a key, model or polish pass still applies.
-        val items = buildVoiceScreenItems(
+        val items = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "custom",
             sttModel = "custom",
@@ -308,7 +309,7 @@ class VoiceScreenLogicTest {
 
     @Test
     fun onDeviceEngineKeepsOnlySettingsItCanHonour() {
-        val items = buildVoiceScreenItems(
+        val items = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "mistralai/voxtral-small-24b-2507",
             speechEngine = SpeechEngine.ON_DEVICE,
@@ -328,8 +329,8 @@ class VoiceScreenLogicTest {
 
     @Test
     fun cloudIsTheDefaultEngineAndLeavesTheScreenUnchanged() {
-        val defaulted = buildVoiceScreenItems(voiceInputEnabled = true, voiceModel = "custom")
-        val explicitCloud = buildVoiceScreenItems(
+        val defaulted = buildAiScreenItems(voiceInputEnabled = true, voiceModel = "custom")
+        val explicitCloud = buildAiScreenItems(
             voiceInputEnabled = true,
             voiceModel = "custom",
             speechEngine = SpeechEngine.CLOUD,
@@ -338,5 +339,47 @@ class VoiceScreenLogicTest {
         assertTrue(SpeechEngine.fromPref(Defaults.PREF_VOICE_SPEECH_ENGINE) == SpeechEngine.CLOUD)
         assertTrue(defaulted == explicitCloud)
         assertTrue(Settings.PREF_OPENROUTER_API_KEY in defaulted)
+    }
+
+    @Test fun `the provider rows show one time when a feature uses the provider`() {
+        val allOff = buildAiScreenItems(voiceInputEnabled = false, voiceModel = "x")
+        assertFalse(Settings.PREF_AI_PROVIDER in allOff)
+        // the three switches show with all features off
+        assertTrue(allOff.containsAll(listOf(
+            Settings.PREF_VOICE_INPUT_ENABLED, Settings.PREF_TEXT_FIX_ENABLED, Settings.PREF_TRANSLATE_ENABLED
+        )))
+
+        val textFixOnly = buildAiScreenItems(voiceInputEnabled = false, voiceModel = "x", textFixEnabled = true)
+        assertEquals(1, textFixOnly.count { it == Settings.PREF_AI_PROVIDER })
+        assertEquals(1, textFixOnly.count { it == Settings.PREF_OPENROUTER_API_KEY })
+        assertTrue(Settings.PREF_TEXT_FIX_MODEL in textFixOnly)
+        assertFalse(Settings.PREF_TRANSLATE_MODEL in textFixOnly)
+
+        val all = buildAiScreenItems(voiceInputEnabled = true, voiceModel = "x", textFix2Enabled = true, translateEnabled = true)
+        assertEquals(1, all.count { it == Settings.PREF_AI_PROVIDER })
+        // the second Text Fix button uses the model, and has no prompt of the first button
+        assertTrue(Settings.PREF_TEXT_FIX_MODEL in all)
+        assertFalse(Settings.PREF_TEXT_FIX_PROMPT in all)
+    }
+
+    @Test fun `the main settings are before the more options, the special ones are after them`() {
+        val items = buildAiScreenItems(
+            voiceInputEnabled = true, voiceModel = "x", sttEnabled = true, autoPolishEnabled = true,
+            textFixEnabled = true, translateEnabled = true,
+        )
+        val more = items.indexOf(MoreOptions)
+        fun isMain(key: String) = items.indexOf(key).also { assertTrue(it >= 0, key) } < more
+        listOf(
+            Settings.PREF_AI_PROVIDER, Settings.PREF_OPENROUTER_API_KEY, Settings.PREF_VOICE_INPUT_ENABLED,
+            Settings.PREF_VOICE_MODEL, Settings.PREF_TEXT_FIX_ENABLED, Settings.PREF_TEXT_FIX_PROMPT,
+            Settings.PREF_TRANSLATE_ENABLED, Settings.PREF_TRANSLATE_LANGUAGES,
+        ).forEach { assertTrue(isMain(it), it) }
+        listOf(
+            Settings.PREF_VOICE_STT_ENABLED, Settings.PREF_VOICE_TRANSCRIPTION_PROMPT, Settings.PREF_VOICE_POLISH_LEVEL,
+            Settings.PREF_TEXT_FIX_2_ENABLED, Settings.PREF_TRANSLATE_PROMPT, Settings.PREF_AI_ALLOW_REASONING,
+        ).forEach { assertFalse(isMain(it), it) }
+        // each setting shows one time
+        val keys = items.filterIsInstance<String>()
+        assertEquals(keys.size, keys.toSet().size)
     }
 }

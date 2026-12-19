@@ -51,7 +51,7 @@ You're chatting in English, Italian, German, whatever isn't your strongest. You 
 
 ## Offline speech recognition
 
-Prefer that your voice never leaves the phone? Set *WisprBoard Settings → Voice Input → Speech engine* to **On-device**. Dictation then runs through Android's offline recogniser: no API key, no connection, no request. Accuracy is below a cloud model, and auto-polish is skipped — sending the transcript to an LLM afterwards would defeat the point. Needs Android 12 or newer and the offline language pack for the language you dictate in. On Android 13 or newer, dictation continues across pauses until you tap Stop or the maximum length is reached, if your recogniser supports it. On Android 12, it stops at the first pause.
+Prefer that your voice never leaves the phone? Set *WisprBoard Settings → AI → Speech engine* to **On-device**. Dictation then runs through Android's offline recogniser: no API key, no connection, no request. Accuracy is below a cloud model, and auto-polish is skipped — sending the transcript to an LLM afterwards would defeat the point. Needs Android 12 or newer and the offline language pack for the language you dictate in. On Android 13 or newer, dictation continues across pauses until you tap Stop or the maximum length is reached, if your recogniser supports it. On Android 12, it stops at the first pause.
 
 If your device has no offline recogniser, the option cannot be selected — WisprBoard shows you how to install one instead of leaving you on an engine that fails at every dictation.
 
@@ -80,6 +80,7 @@ PayPerQ support uses PayPerQ's own API endpoints and policies. Your provider API
 | Zero Data Retention requested by default where supported |     —     |     ✅      |
 | API key encrypted on-device             |     —     |     ✅      |
 | Multilingual typing as the first entry of the language list |     —     |     ✅      |
+| Settings with 7 entries, and the options that few users need under "More options" |     —     |     ✅      |
 
 WisprBoard is based on HeliBoard commit `b742d69e` (2 April 2026). HeliBoard changes after that commit are not in WisprBoard.
 
@@ -95,7 +96,7 @@ WisprBoard has no backend, no analytics, no tracking. Once your audio or selecte
 
 Requests to OpenRouter include three [app attribution](https://openrouter.ai/docs/app-attribution) headers: the app name, the URL of this repository and the category `writing-assistant`. These headers contain no user data. OpenRouter uses them to show the total use of all WisprBoard users in its public app rankings. Requests to PayPerQ do not include these headers.
 
-*WisprBoard Settings → About → Support* has links to donate and to the developer on X and Nostr. They open in your browser. The app itself does not connect to these hosts.
+*WisprBoard Settings → Backup & about → Support* has links to donate and to the developer on X and Nostr. They open in your browser. The app itself does not connect to these hosts.
 
 A small donation card shows when you open WisprBoard Settings from the launcher: first 7 days after the install, then at most once each 3 months. It never shows in the keyboard, sends no notification and makes no request.
 
@@ -106,7 +107,7 @@ A small donation card shows when you open WisprBoard Settings from the launcher:
 
 1. **Download** the APK from [Releases](https://github.com/Turtlecute33/WisprBoard/releases/latest).
 2. **Enable** WisprBoard in *Settings → System → Keyboards*.
-3. **Pick a speech engine** in *WisprBoard Settings → Voice Input*. On-device needs nothing else; Cloud AI needs a provider and an OpenRouter or PayPerQ API key.
+3. **Pick a speech engine** in *WisprBoard Settings → AI*. On-device needs nothing else; Cloud AI needs a provider and an OpenRouter or PayPerQ API key.
 4. **Long-press Return**, tap the mic, start talking.
 
 WisprBoard installs side-by-side with HeliBoard, so you can keep both.

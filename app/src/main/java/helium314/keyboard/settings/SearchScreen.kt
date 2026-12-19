@@ -62,6 +62,23 @@ import helium314.keyboard.settings.preferences.PreferenceGroupPosition
 import helium314.keyboard.settings.preferences.PreferenceGroupSurface
 import helium314.keyboard.settings.preferences.PreferenceListVerticalPadding
 import helium314.keyboard.settings.preferences.preferenceGroupPositions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+
+/**
+ * A marker for the settings list of a screen. The settings before it are the ones that most users
+ * need. The settings after it are shown only after a tap on the "More options" row.
+ * The settings search finds all settings.
+ */
+object MoreOptions
 
 @Composable
 fun SearchSettingsScreen(
@@ -91,9 +108,18 @@ fun SearchSettingsScreen(
                 // without reintroducing that coupling.
                 // Group positions are resolved here, alongside the keys, so each row knows which
                 // corners to round without the list having to look at its neighbours while drawing.
-                val visibleItems = remember(settings) {
+                var showMore by rememberSaveable { mutableStateOf(false) }
+                val visibleItems = remember(settings, showMore) {
                     val occurrences = HashMap<String, Int>()
-                    val rows = settings.mapNotNull { value ->
+                    val marker = settings.indexOf(MoreOptions)
+                    val shown = when {
+                        marker < 0 -> settings
+                        // no "More options" row when it has nothing below it
+                        settings.drop(marker + 1).none { it is String } -> settings.take(marker)
+                        showMore -> settings
+                        else -> settings.take(marker + 1)
+                    }
+                    val rows = shown.mapNotNull { value ->
                         value?.let {
                             val base = "${it.javaClass.simpleName}:$it"
                             val seen = (occurrences[base] ?: 0) + 1
@@ -101,7 +127,7 @@ fun SearchSettingsScreen(
                             (if (seen == 1) base else "$base#$seen") to it
                         }
                     }
-                    val positions = preferenceGroupPositions(rows) { (_, value) -> value is Int }
+                    val positions = preferenceGroupPositions(rows) { (_, value) -> value is Int || value === MoreOptions }
                     rows.mapIndexed { index, (key, value) -> Triple(key, value, positions[index]) }
                 }
                 Scaffold(
@@ -111,10 +137,14 @@ fun SearchSettingsScreen(
                         items(
                             items = visibleItems,
                             key = { (key, _, _) -> key },
-                            contentType = { (_, value, _) -> if (value is Int) "category" else "pref" },
+                            contentType = { (_, value, _) ->
+                                if (value is Int) "category" else if (value === MoreOptions) "more" else "pref"
+                            },
                         ) { (_, value, position) ->
                             if (value is Int) {
                                 PreferenceCategory(stringResource(value))
+                            } else if (value === MoreOptions) {
+                                MoreOptionsRow(showMore) { showMore = !showMore }
                             } else {
                                 PreferenceGroupSurface(position) {
                                     SettingsActivity.settingsContainer[value]?.Preference()
@@ -128,6 +158,35 @@ fun SearchSettingsScreen(
         filteredItems = { SettingsActivity.settingsContainer.filter(it) },
         itemContent = { it.Preference() }
     )
+}
+
+/** The row that shows or hides the settings after [MoreOptions]. */
+@Composable
+private fun MoreOptionsRow(expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick, role = Role.Button)
+            // the system tells the state ("collapsed", "expanded") to a screen reader
+            .semantics { if (expanded) collapse { onClick(); true } else expand { onClick(); true } }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.settings_more_options),
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Icon(
+            painterResource(R.drawable.ic_arrow_left),
+            contentDescription = null,
+            modifier = Modifier.rotate(if (expanded) 90f else -90f),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
