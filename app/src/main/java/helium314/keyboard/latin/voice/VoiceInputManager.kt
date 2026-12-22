@@ -60,12 +60,16 @@ class VoiceInputManager(
         private const val ORPHAN_RECORDING_MAX_AGE_MS = 60_000L
 
         /**
-         * Apps do not expose a reliable credit-card field flag, so network-backed voice input is
-         * restricted to ordinary prose fields and fails closed for editor privacy signals.
+         * Apps do not expose a reliable credit-card field flag, so voice input is restricted to
+         * ordinary prose fields. An engine that gives the audio to a different component also fails
+         * closed for editor privacy signals. Parakeet runs in the keyboard process, and those
+         * signals forbid learning, not input, so it can write in such a field. A password field
+         * stays blocked for each engine.
          */
         @JvmStatic
         @StringRes
         fun getBlockedErrorResId(
+            engine: SpeechEngine,
             inputType: Int,
             isPasswordField: Boolean,
             noLearning: Boolean,
@@ -76,9 +80,9 @@ class VoiceInputManager(
             // set it on ordinary prose fields (chat composers, search boxes) purely to suppress the
             // suggestion strip, so blocking on it made voice input unusable across a lot of apps
             // while protecting nothing: the real signals are the ones checked here.
-            if (isPasswordField || noLearning || incognitoModeEnabled ||
+            val privateField = noLearning || incognitoModeEnabled ||
                 (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-            ) {
+            if (isPasswordField || (privateField && engine != SpeechEngine.PARAKEET)) {
                 return R.string.voice_error_sensitive_field
             }
             if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT ||
@@ -100,7 +104,7 @@ class VoiceInputManager(
 
     interface Callbacks {
         @StringRes
-        fun getBlockedErrorResId(): Int? = null
+        fun getBlockedErrorResId(engine: SpeechEngine): Int? = null
         fun onRecordingStarted()
         fun onTranscribing()
         fun onFinished()
@@ -128,8 +132,9 @@ class VoiceInputManager(
     @Volatile private var currentUseDedicatedStt = false
     /** Non-null only while the on-device engine owns the microphone; the cloud path never sets it. */
     @Volatile private var onDeviceRecognizer: OnDeviceRecognizer? = null
-    /** True when the clip of this session goes to the Parakeet model on the phone, not to a provider. */
-    @Volatile private var currentUseParakeet = false
+    /** The engine of this session, or of the last one. A change of the setting does not change it. */
+    @Volatile var currentEngine = SpeechEngine.CLOUD
+        private set
 
     init {
         // A process killed mid-recording leaves a partial rec_*.wav behind, and the only other
@@ -190,15 +195,16 @@ class VoiceInputManager(
             return
         }
 
-        callbacks.getBlockedErrorResId()?.let {
+        val engine = speechEngine(prefs)
+        currentEngine = engine
+        callbacks.getBlockedErrorResId(engine)?.let {
             showImeToast(context, it)
             return
         }
 
         // The on-device engine needs neither a key nor a network, so it skips the whole provider
-        // preflight below. The sensitive-field guard above still applies: an offline transcription
-        // is still a transcription, and a password box is no place for one.
-        val engine = speechEngine(prefs)
+        // preflight below. The sensitive-field guard above still applies: the audio goes to the
+        // speech service of the phone, which is a different app.
         if (engine == SpeechEngine.ON_DEVICE) {
             startOnDeviceRecording(prefs)
             return
@@ -274,7 +280,6 @@ class VoiceInputManager(
         }
 
         state = State.RECORDING
-        currentUseParakeet = useParakeet
         callbacks.onRecordingStarted()
         watchForSelfAbortedRecording(audioRecorder)
         // The model loads while the user speaks, so the text comes sooner after the stop.
@@ -521,7 +526,7 @@ class VoiceInputManager(
         state = State.TRANSCRIBING
         callbacks.onTranscribing()
 
-        if (currentUseParakeet) {
+        if (currentEngine == SpeechEngine.PARAKEET) {
             transcribeWithParakeet(wavFile)
             return
         }

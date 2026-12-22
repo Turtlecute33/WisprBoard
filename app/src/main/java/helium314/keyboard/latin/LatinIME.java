@@ -89,6 +89,7 @@ import helium314.keyboard.latin.utils.SubtypeState;
 import helium314.keyboard.latin.utils.ToolbarMode;
 import helium314.keyboard.latin.voice.AiProvider;
 import helium314.keyboard.latin.voice.OpenRouterClient;
+import helium314.keyboard.latin.voice.SpeechEngine;
 import helium314.keyboard.latin.voice.TextFixManager;
 import helium314.keyboard.latin.voice.TranslateManager;
 import helium314.keyboard.latin.voice.TranslateManagerKt;
@@ -185,6 +186,8 @@ public class LatinIME extends InputMethodService implements
     private int mVoiceTargetSelectionStart = Constants.NOT_A_CURSOR_POSITION;
     private int mVoiceTargetSelectionEnd = Constants.NOT_A_CURSOR_POSITION;
     private boolean mVoiceTargetSelectionChanged;
+    /** True when the recording started in a no-learning field or in incognito mode. */
+    private boolean mVoiceTargetIncognito;
     private final android.os.Handler mTextFixOverlayHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable mTextFixErrorOverlayHideRunnable;
@@ -672,12 +675,13 @@ public class LatinIME extends InputMethodService implements
         mVoiceInputManager = new VoiceInputManager(this, new VoiceInputManager.Callbacks() {
             @Nullable
             @Override
-            public Integer getBlockedErrorResId() {
+            public Integer getBlockedErrorResId(@NonNull final SpeechEngine engine) {
                 final SettingsValues settingsValues = mSettings.getCurrent();
                 if (settingsValues == null) return R.string.voice_error_unsupported_field;
                 final EditorInfo ei = getCurrentInputEditorInfo();
                 final int imeOptions = ei != null ? ei.imeOptions : 0;
                 return VoiceInputManager.getBlockedErrorResId(
+                        engine,
                         settingsValues.mInputAttributes.mInputType,
                         settingsValues.mInputAttributes.mIsPasswordField,
                         settingsValues.mInputAttributes.mNoLearning,
@@ -696,6 +700,7 @@ public class LatinIME extends InputMethodService implements
                 mVoiceTargetSelectionStart = mInputLogic.mConnection.getExpectedSelectionStart();
                 mVoiceTargetSelectionEnd = mInputLogic.mConnection.getExpectedSelectionEnd();
                 mVoiceTargetSelectionChanged = false;
+                mVoiceTargetIncognito = isIncognitoField();
                 if (isVoiceHapticEnabled()) AudioAndHapticFeedbackManager.getInstance().vibrate(25L);
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setVoiceTelemetryProvider(() ->
@@ -736,6 +741,7 @@ public class LatinIME extends InputMethodService implements
                 final boolean selectionChanged = mVoiceTargetSelectionChanged;
                 final int targetSelStart = mVoiceTargetSelectionStart;
                 final int targetSelEnd = mVoiceTargetSelectionEnd;
+                final boolean targetIncognito = mVoiceTargetIncognito;
                 clearVoiceTarget();
                 final String current = currentEditorIdentity();
                 // The InputConnection identity check stays. In Compose apps every text field shares
@@ -746,7 +752,7 @@ public class LatinIME extends InputMethodService implements
                         || !VoiceDestinationGuard.isUnchanged(
                         target, current, targetSession, mInputSessionGeneration, selectionChanged)) {
                     Log.i(TAG, "Discarding transcription: editor changed since recording started");
-                    rescueTranscription(text);
+                    rescueTranscription(text, targetIncognito);
                     return;
                 }
                 // Refuse only the case that actually destroys work: committing over a selection
@@ -759,10 +765,10 @@ public class LatinIME extends InputMethodService implements
                         && (mInputLogic.mConnection.getExpectedSelectionStart() != targetSelStart
                         || mInputLogic.mConnection.getExpectedSelectionEnd() != targetSelEnd)) {
                     Log.i(TAG, "Discarding transcription: a different selection exists now");
-                    rescueTranscription(text);
+                    rescueTranscription(text, targetIncognito);
                     return;
                 }
-                final Integer blocked = getBlockedErrorResId();
+                final Integer blocked = getBlockedErrorResId(mVoiceInputManager.getCurrentEngine());
                 if (blocked != null) {
                     Log.i(TAG, "Discarding transcription: editor no longer accepts voice input");
                     mKeyboardSwitcher.showToast(blocked, false);
@@ -1152,10 +1158,14 @@ public class LatinIME extends InputMethodService implements
      * simply deleted. The old message ("the text field changed, try again") also asserted
      * something the user cannot act on — re-recording produces the same refusal.
      *
-     * Not used for the sensitive-field refusal below: a password box or an incognito field is
-     * exactly where dictated text must not be quietly parked on the clipboard.
+     * Not used for the sensitive-field refusal, and not for a dictation that started in an
+     * incognito field: such text must not be quietly parked on the clipboard.
      */
-    private void rescueTranscription(@NonNull final String text) {
+    private void rescueTranscription(@NonNull final String text, final boolean incognito) {
+        if (incognito) {
+            mKeyboardSwitcher.showToast(R.string.voice_discarded_field_changed, false);
+            return;
+        }
         mClipboardHistoryManager.copyToSystemClipboard(text);
         mKeyboardSwitcher.showToast(R.string.voice_copied_field_changed, false);
     }
@@ -2876,6 +2886,13 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    /** Incognito mode is on, or the app asks the keyboard not to learn from this field. */
+    private boolean isIncognitoField() {
+        final EditorInfo ei = getCurrentInputEditorInfo();
+        return mSettings.getCurrent().mIncognitoModeEnabled
+                || (ei != null && (ei.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
+    }
+
     private void clearVoiceTarget() {
         mVoiceTargetEditorId = null;
         mVoiceTargetSessionGeneration = -1L;
@@ -2883,6 +2900,7 @@ public class LatinIME extends InputMethodService implements
         mVoiceTargetSelectionStart = Constants.NOT_A_CURSOR_POSITION;
         mVoiceTargetSelectionEnd = Constants.NOT_A_CURSOR_POSITION;
         mVoiceTargetSelectionChanged = false;
+        mVoiceTargetIncognito = false;
     }
 
     public void stopVoiceRecording() {
