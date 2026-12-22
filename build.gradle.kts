@@ -32,5 +32,17 @@ allprojects {
             }
         }
         mavenCentral()
+        // The sherpa-onnx runtime of the Parakeet voice engine is not on Maven Central. This is the AAR
+        // of the official GitHub release; gradle/verification-metadata.xml pins its SHA-256.
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    url = uri("https://github.com/k2-fsa/sherpa-onnx/releases/download")
+                    patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.k2fsa.sherpa.onnx") }
+        }
     }
 }

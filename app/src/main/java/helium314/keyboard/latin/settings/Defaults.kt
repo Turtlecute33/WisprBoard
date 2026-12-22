@@ -217,6 +217,7 @@ object Defaults {
     // backends and chat-audio models.
     const val PREF_VOICE_STT_PROMPT = "Transcribe the audio with the highest possible fidelity. Preserve every spoken word verbatim, including proper names, numbers, code, and technical terms. Apply natural punctuation and sentence casing (periods, commas, question marks, capitalization). Do not translate, summarize, censor, or add commentary. If unsure of a word, write your best phonetic guess. Output only the transcription, with no preamble, quotes, or explanation."
     const val PREF_VOICE_STT_DICTIONARY = ""
+    const val PREF_VOICE_PARAKEET_DICTIONARY = ""
     const val PREF_VOICE_STT_EXPECTED_LANGUAGES = ""
     const val PREF_VOICE_TRANSCRIPTION_PROMPT = "Transcribe the audio with the highest possible fidelity. Preserve every spoken word verbatim, including proper names, numbers, code, and technical terms. Apply natural punctuation and sentence casing (periods, commas, question marks, capitalization). Do not translate, summarize, censor, or add commentary. If unsure of a word, write your best phonetic guess. Output only the transcription, with no preamble, quotes, or explanation."
     const val PREF_VOICE_TRANSCRIPTION_DICTIONARY = ""

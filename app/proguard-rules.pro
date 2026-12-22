@@ -12,3 +12,6 @@
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 
+
+# The native code of sherpa-onnx reads the fields of the config classes by name and makes the result object.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

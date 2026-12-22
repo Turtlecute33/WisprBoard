@@ -10,6 +10,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.voice.AiProvider
 import helium314.keyboard.latin.voice.MODEL_CUSTOM
 import helium314.keyboard.latin.voice.OpenRouterClient
+import helium314.keyboard.latin.voice.ParakeetModel
 import helium314.keyboard.latin.voice.SpeechEngine
 import helium314.keyboard.latin.voice.defaultSttModel
 import helium314.keyboard.latin.voice.resetUnsupportedModels
@@ -208,20 +209,11 @@ class VoiceScreenLogicTest {
     }
 
     @Test
-    fun speechEngineRowIsHiddenWithoutOnDeviceSupportUnlessAnEngineIsStored() {
-        val unsupported = buildAiScreenItems(
-            voiceInputEnabled = true,
-            voiceModel = "custom",
-            onDeviceSupported = false,
-        )
-        val storedOnDevice = buildAiScreenItems(
-            voiceInputEnabled = true,
-            voiceModel = "custom",
-            speechEngine = SpeechEngine.ON_DEVICE,
-            onDeviceSupported = false,
-        )
-        assertFalse(Settings.PREF_VOICE_SPEECH_ENGINE in unsupported)
-        assertTrue(Settings.PREF_VOICE_SPEECH_ENGINE in storedOnDevice)
+    fun speechEngineRowShowsWhenVoiceInputIsOn() {
+        val on = buildAiScreenItems(voiceInputEnabled = true, voiceModel = "custom")
+        val off = buildAiScreenItems(voiceInputEnabled = false, voiceModel = "custom")
+        assertTrue(Settings.PREF_VOICE_SPEECH_ENGINE in on)
+        assertFalse(Settings.PREF_VOICE_SPEECH_ENGINE in off)
     }
 
     @Test
@@ -242,34 +234,108 @@ class VoiceScreenLogicTest {
     }
 
     @Test
-    fun onDeviceEngineCannotBeSelectedWithoutDeviceSupport() {
+    fun anEngineThatThePhoneCannotRunCannotBeSelected() {
         // Saving it anyway would leave every dictation failing at the microphone, with the settings
         // screen insisting the engine is active. Cloud must stay selectable no matter what.
         assertFalse(canSelectSpeechEngine(SpeechEngine.ON_DEVICE, onDeviceAvailable = false))
         assertTrue(canSelectSpeechEngine(SpeechEngine.ON_DEVICE, onDeviceAvailable = true))
-        assertTrue(canSelectSpeechEngine(SpeechEngine.CLOUD, onDeviceAvailable = false))
-        assertTrue(canSelectSpeechEngine(SpeechEngine.CLOUD, onDeviceAvailable = true))
+        assertTrue(canSelectSpeechEngine(SpeechEngine.CLOUD, onDeviceAvailable = false, parakeetSupported = false))
+        assertFalse(canSelectSpeechEngine(SpeechEngine.PARAKEET, onDeviceAvailable = true, parakeetSupported = false))
+        // The model is not a condition: the selection is what shows the download.
+        assertTrue(canSelectSpeechEngine(SpeechEngine.PARAKEET, onDeviceAvailable = false, parakeetSupported = true))
     }
 
     @Test
-    fun unsupportedOnDeviceEngineIsLabelledAsNotInstalled() {
+    fun eachEngineShowsWhatItNeeds() {
+        fun status(
+            engine: SpeechEngine,
+            hasApiKey: Boolean = false,
+            onDeviceAvailable: Boolean = false,
+            parakeetSupported: Boolean = true,
+            model: ParakeetModel.State = ParakeetModel.State.Idle(),
+        ) = engineStatus(engine, hasApiKey, onDeviceAvailable, parakeetSupported, model)
+
+        assertEquals(EngineStatus.CLOUD_NO_KEY, status(SpeechEngine.CLOUD))
+        assertEquals(EngineStatus.READY, status(SpeechEngine.CLOUD, hasApiKey = true))
+        assertEquals(EngineStatus.ANDROID_MISSING, status(SpeechEngine.ON_DEVICE))
+        assertEquals(EngineStatus.READY, status(SpeechEngine.ON_DEVICE, onDeviceAvailable = true))
+        assertEquals(EngineStatus.PARAKEET_NO_MODEL, status(SpeechEngine.PARAKEET))
+        assertEquals(EngineStatus.PARAKEET_NO_MODEL, status(SpeechEngine.PARAKEET, model = ParakeetModel.State.Idle(5L)))
         assertEquals(
-            R.string.voice_speech_engine_on_device_unavailable,
-            speechEngineLabelRes(SpeechEngine.ON_DEVICE, onDeviceAvailable = false)
+            EngineStatus.PARAKEET_DOWNLOADING,
+            status(SpeechEngine.PARAKEET, model = ParakeetModel.State.Downloading(5L))
         )
+        assertEquals(EngineStatus.READY, status(SpeechEngine.PARAKEET, model = ParakeetModel.State.Ready))
+        // A model from a backup of the data dir does not make an unsupported phone ready.
         assertEquals(
-            R.string.voice_speech_engine_on_device,
-            speechEngineLabelRes(SpeechEngine.ON_DEVICE, onDeviceAvailable = true)
+            EngineStatus.PARAKEET_UNSUPPORTED,
+            status(SpeechEngine.PARAKEET, parakeetSupported = false, model = ParakeetModel.State.Ready)
         )
-        // The cloud label never changes with a capability it does not depend on.
-        assertEquals(
-            R.string.voice_speech_engine_cloud,
-            speechEngineLabelRes(SpeechEngine.CLOUD, onDeviceAvailable = false)
+    }
+
+    @Test
+    fun aNewUserHasNoSelectedEngineAndAUserWithAKeyStaysOnCloud() {
+        assertEquals(null, selectedEngine("", hasApiKey = false))
+        assertEquals(SpeechEngine.CLOUD, selectedEngine("", hasApiKey = true))
+        // A stored value is the selection, with a key or without one.
+        assertEquals(SpeechEngine.CLOUD, selectedEngine("cloud", hasApiKey = false))
+        assertEquals(SpeechEngine.ON_DEVICE, selectedEngine("on_device", hasApiKey = true))
+        assertEquals(SpeechEngine.PARAKEET, selectedEngine("parakeet", hasApiKey = false))
+    }
+
+    @Test
+    fun downloadPercentStaysInRange() {
+        assertEquals(0, downloadPercent(0L, 100L))
+        assertEquals(50, downloadPercent(50L, 100L))
+        assertEquals(100, downloadPercent(100L, 100L))
+        assertEquals(100, downloadPercent(150L, 100L))
+        assertEquals(0, downloadPercent(-5L, 100L))
+        assertEquals(0, downloadPercent(5L, 0L))
+        // No overflow with the real size.
+        assertEquals(99, downloadPercent(ParakeetModel.TOTAL_BYTES - 1, ParakeetModel.TOTAL_BYTES))
+    }
+
+    @Test
+    fun parakeetEngineHidesTheProviderRowsAndKeepsTheRecorderRows() {
+        val items = buildAiScreenItems(
+            voiceInputEnabled = true,
+            voiceModel = "custom",
+            sttModel = "custom",
+            speechEngine = SpeechEngine.PARAKEET,
+            traditionalEnabled = true,
+            sttEnabled = true,
+            voiceAutoStop = true,
+            autoPolishEnabled = true,
         )
-        assertEquals(
-            R.string.voice_speech_engine_cloud,
-            speechEngineLabelRes(SpeechEngine.CLOUD, onDeviceAvailable = true)
-        )
+
+        // No request leaves the phone, so no row that configures one.
+        assertFalse(Settings.PREF_AI_PROVIDER in items)
+        assertFalse(Settings.PREF_OPENROUTER_API_KEY in items)
+        assertFalse(Settings.PREF_VOICE_MODEL in items)
+        assertFalse(Settings.PREF_VOICE_STT_ENABLED in items)
+        assertFalse(Settings.PREF_VOICE_AUTO_POLISH_ENABLED in items)
+        // The keyboard records the clip, so its capture settings apply.
+        assertTrue(Settings.PREF_VOICE_MIC_SENSITIVITY in items)
+        assertTrue(Settings.PREF_VOICE_AUTO_STOP_SILENCE in items)
+        assertTrue(Settings.PREF_VOICE_AUTO_STOP_SILENCE_SECONDS in items)
+        assertTrue(Settings.PREF_VOICE_MAX_DURATION_SECONDS in items)
+        assertTrue(Settings.PREF_VOICE_SPACE_HEURISTIC in items)
+        // The model finds the language itself.
+        assertFalse(Settings.PREF_VOICE_LANGUAGE_HINT in items)
+    }
+
+    @Test
+    fun theParakeetDictionaryShowsOnlyWithTheParakeetEngine() {
+        fun items(engine: SpeechEngine, voice: Boolean = true) =
+            buildAiScreenItems(voiceInputEnabled = voice, voiceModel = "custom", speechEngine = engine)
+
+        assertTrue(Settings.PREF_VOICE_PARAKEET_DICTIONARY in items(SpeechEngine.PARAKEET))
+        assertFalse(Settings.PREF_VOICE_PARAKEET_DICTIONARY in items(SpeechEngine.CLOUD))
+        assertFalse(Settings.PREF_VOICE_PARAKEET_DICTIONARY in items(SpeechEngine.ON_DEVICE))
+        assertFalse(Settings.PREF_VOICE_PARAKEET_DICTIONARY in items(SpeechEngine.PARAKEET, voice = false))
+        // It is a main option of the engine, so it is above "More options".
+        val list = items(SpeechEngine.PARAKEET)
+        assertTrue(list.indexOf(Settings.PREF_VOICE_PARAKEET_DICTIONARY) < list.indexOf(MoreOptions))
     }
 
     @Test

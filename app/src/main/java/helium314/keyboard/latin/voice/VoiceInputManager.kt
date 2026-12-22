@@ -128,6 +128,8 @@ class VoiceInputManager(
     @Volatile private var currentUseDedicatedStt = false
     /** Non-null only while the on-device engine owns the microphone; the cloud path never sets it. */
     @Volatile private var onDeviceRecognizer: OnDeviceRecognizer? = null
+    /** True when the clip of this session goes to the Parakeet model on the phone, not to a provider. */
+    @Volatile private var currentUseParakeet = false
 
     init {
         // A process killed mid-recording leaves a partial rec_*.wav behind, and the only other
@@ -196,43 +198,24 @@ class VoiceInputManager(
         // The on-device engine needs neither a key nor a network, so it skips the whole provider
         // preflight below. The sensitive-field guard above still applies: an offline transcription
         // is still a transcription, and a password box is no place for one.
-        if (speechEngine(prefs) == SpeechEngine.ON_DEVICE) {
+        val engine = speechEngine(prefs)
+        if (engine == SpeechEngine.ON_DEVICE) {
             startOnDeviceRecording(prefs)
             return
         }
 
-        // The toolbar mic sends VOICE_INPUT also when the chat-audio button is off. Then use the
-        // route that the settings show: dedicated STT, or no route.
-        if (!useDedicatedStt && !prefs.getBoolean(
-                Settings.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED, Defaults.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED)) {
-            if (!prefs.getBoolean(Settings.PREF_VOICE_STT_ENABLED, Defaults.PREF_VOICE_STT_ENABLED)) {
-                showImeToast(context, R.string.voice_error_not_enabled)
-                return
-            }
-            currentUseDedicatedStt = true
-        }
-
-        // A missing model is reported now, not after the user has spoken.
-        if (resolveRecordingModel(prefs, currentUseDedicatedStt) == null) {
-            showImeToast(context, R.string.voice_error_no_model)
-            return
-        }
-
-        // Before the first unlock, credential-encrypted storage is not available for the clip.
+        // Before the first unlock, credential-encrypted storage is not available for the clip
+        // (and for the Parakeet model).
         if (isUserLocked(context)) {
             showImeToast(context, R.string.voice_error_user_locked)
             return
         }
 
-        if (!SecretStore.isSecureStorageAvailable(context)) {
-            showImeToast(context, R.string.voice_error_secure_storage_unavailable)
-            return
-        }
-
-        val provider = AiProvider.fromPref(prefs.getString(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER))
-        val apiKey = SecretStore.getApiKey(context, provider.apiKeyPrefKey(), provider.defaultApiKey())
-        if (apiKey.isBlank()) {
-            showImeToast(context, R.string.voice_error_no_api_key)
+        // The Parakeet engine records the clip as the cloud engine does, but it needs no key and
+        // no network: the model on the phone makes the text.
+        val useParakeet = engine == SpeechEngine.PARAKEET
+        blockedEngineErrorResId(prefs, useParakeet, useDedicatedStt)?.let {
+            showImeToast(context, it, long = useParakeet)
             return
         }
 
@@ -241,7 +224,7 @@ class VoiceInputManager(
             return
         }
 
-        if (!isNetworkAvailable(context)) {
+        if (!useParakeet && !isNetworkAvailable(context)) {
             showImeToast(context, R.string.voice_error_no_network)
             return
         }
@@ -291,8 +274,81 @@ class VoiceInputManager(
         }
 
         state = State.RECORDING
+        currentUseParakeet = useParakeet
         callbacks.onRecordingStarted()
         watchForSelfAbortedRecording(audioRecorder)
+        // The model loads while the user speaks, so the text comes sooner after the stop.
+        if (useParakeet) {
+            val dictionary = parakeetDictionary(prefs)
+            backgroundScope.launch(CoroutineName("ParakeetWarmUp")) { ParakeetEngine.warmUp(context, dictionary) }
+        }
+    }
+
+    /**
+     * The reason why the selected clip engine cannot start, or null. For the cloud engine this also
+     * sets [currentUseDedicatedStt] when the mic must use the dedicated STT route.
+     */
+    @StringRes
+    private fun blockedEngineErrorResId(prefs: SharedPreferences, useParakeet: Boolean, useDedicatedStt: Boolean): Int? {
+        if (useParakeet) {
+            return when {
+                !ParakeetEngine.isSupported(context) -> R.string.voice_error_parakeet_unsupported
+                !ParakeetModel.isInstalled(context) -> R.string.voice_error_parakeet_no_model
+                else -> null
+            }
+        }
+        // The toolbar mic sends VOICE_INPUT also when the chat-audio button is off. Then use the
+        // route that the settings show: dedicated STT, or no route.
+        if (!useDedicatedStt && !prefs.getBoolean(
+                Settings.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED, Defaults.PREF_VOICE_TRADITIONAL_BUTTON_ENABLED)) {
+            if (!prefs.getBoolean(Settings.PREF_VOICE_STT_ENABLED, Defaults.PREF_VOICE_STT_ENABLED)) {
+                return R.string.voice_error_not_enabled
+            }
+            currentUseDedicatedStt = true
+        }
+        // A missing model is reported now, not after the user has spoken.
+        if (resolveRecordingModel(prefs, currentUseDedicatedStt) == null) return R.string.voice_error_no_model
+        if (!SecretStore.isSecureStorageAvailable(context)) return R.string.voice_error_secure_storage_unavailable
+        val provider = AiProvider.fromPref(prefs.getString(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER))
+        if (SecretStore.getApiKey(context, provider.apiKeyPrefKey(), provider.defaultApiKey()).isBlank()) {
+            // No engine was selected and no key is there: the user did not set up voice input yet.
+            return if (prefs.contains(Settings.PREF_VOICE_SPEECH_ENGINE)) R.string.voice_error_no_api_key
+            else R.string.voice_error_no_engine
+        }
+        return null
+    }
+
+    /** The words that the user gave for the Parakeet model: names, brands, technical words. */
+    private fun parakeetDictionary(prefs: SharedPreferences): List<String> = parseExpectedLanguages(
+        prefs.getString(Settings.PREF_VOICE_PARAKEET_DICTIONARY, Defaults.PREF_VOICE_PARAKEET_DICTIONARY).orEmpty()
+    )
+
+    /** Makes the text of the clip with the Parakeet model. Nothing leaves the phone, so no auto-polish. */
+    private fun transcribeWithParakeet(wavFile: File) {
+        val prefs = context.prefs()
+        val dictionary = parakeetDictionary(prefs)
+        val spaceHeuristicEnabled = prefs.getBoolean(Settings.PREF_VOICE_SPACE_HEURISTIC, Defaults.PREF_VOICE_SPACE_HEURISTIC)
+        val requestToken = activeTranscriptionToken.incrementAndGet()
+        transcriptionJob = backgroundScope.launch(CoroutineName("VoiceParakeet")) {
+            try {
+                val text = sanitizeTranscription(runInterruptible { ParakeetEngine.transcribe(context, wavFile, dictionary) })
+                if (text.isBlank()) {
+                    finishTranscription(requestToken, error = context.getString(R.string.voice_error_silent))
+                } else {
+                    finishTranscription(requestToken, result = text, spaceHeuristicEnabled = spaceHeuristicEnabled)
+                }
+            } catch (e: CancellationException) {
+                finishTranscription(requestToken)
+            } catch (e: InterruptedException) {
+                finishTranscription(requestToken)
+            } catch (e: Throwable) {
+                // Throwable: a missing native library is an Error. Only the class goes to the log.
+                Log.e(TAG, "Parakeet transcription failed: ${e.javaClass.simpleName}")
+                finishTranscription(requestToken, error = context.getString(R.string.voice_error_parakeet_failed))
+            } finally {
+                if (wavFile.exists()) wavFile.delete()
+            }
+        }
     }
 
     /**
@@ -440,7 +496,7 @@ class VoiceInputManager(
         if (BuildConfig.DEBUG) {
             Log.i(
                 TAG,
-                "Uploading voice clip: durationMs=${audioRecorder.lastDurationMs}, meanAmplitude=${audioRecorder.lastMeanAmplitude}, peakAmplitude=${audioRecorder.lastPeakAmplitude}, bytes=${wavFile.length()}"
+                "Voice clip: durationMs=${audioRecorder.lastDurationMs}, meanAmplitude=${audioRecorder.lastMeanAmplitude}, peakAmplitude=${audioRecorder.lastPeakAmplitude}, bytes=${wavFile.length()}"
             )
         }
         if (audioRecorder.lastDurationMs < MIN_RECORDING_DURATION_MS) {
@@ -464,6 +520,11 @@ class VoiceInputManager(
 
         state = State.TRANSCRIBING
         callbacks.onTranscribing()
+
+        if (currentUseParakeet) {
+            transcribeWithParakeet(wavFile)
+            return
+        }
 
         val prefs = context.prefs()
         val provider = AiProvider.fromPref(prefs.getString(Settings.PREF_AI_PROVIDER, Defaults.PREF_AI_PROVIDER))

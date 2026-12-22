@@ -2849,6 +2849,7 @@ public class LatinIME extends InputMethodService implements
             case TRIM_MEMORY_RUNNING_LOW, TRIM_MEMORY_RUNNING_CRITICAL, TRIM_MEMORY_COMPLETE -> {
                 KeyboardLayoutSet.onSystemLocaleChanged(); // clears caches, nothing else
                 mKeyboardSwitcher.trimMemory();
+                helium314.keyboard.latin.voice.ParakeetEngine.INSTANCE.releaseIfIdle();
             }
             // deallocateMemory always called on hiding, and should not be called when showing
         }

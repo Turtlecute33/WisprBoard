@@ -268,9 +268,10 @@ sealed interface KeyData : AbstractKeyData {
             // The on-device engine has exactly one entry point: the mic button. Its two toggles are
             // hidden in settings while that engine is selected, so honouring a stale "traditional
             // off / STT on" combination here would leave the user with no way to dictate at all.
+            // The same is true for the Parakeet engine.
             val onDeviceEngine = SpeechEngine.fromPref(
                 prefs.getString(Settings.PREF_VOICE_SPEECH_ENGINE, Defaults.PREF_VOICE_SPEECH_ENGINE)
-            ) == SpeechEngine.ON_DEVICE
+            ).offline
             // A feature that is off has no button here (the toolbar hides its mic in the same way).
             val voiceEnabled = Settings.getInstance().current.mShowsVoiceInputKey
             if (!voiceEnabled || (!traditionalEnabled && !onDeviceEngine)) {

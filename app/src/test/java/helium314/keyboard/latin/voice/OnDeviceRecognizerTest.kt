@@ -17,6 +17,9 @@ class OnDeviceRecognizerTest {
         assertEquals(SpeechEngine.CLOUD, SpeechEngine.fromPref("whisper.cpp"))
         assertEquals(SpeechEngine.CLOUD, SpeechEngine.fromPref("cloud"))
         assertEquals(SpeechEngine.ON_DEVICE, SpeechEngine.fromPref("on_device"))
+        assertEquals(SpeechEngine.PARAKEET, SpeechEngine.fromPref("parakeet"))
+        // Only the cloud engine sends audio, so only it shows the provider rows and the STT button.
+        assertEquals(listOf(SpeechEngine.CLOUD), SpeechEngine.entries.filterNot { it.offline })
         // A stale default would silently move every existing user onto the other engine.
         assertEquals(SpeechEngine.CLOUD, SpeechEngine.fromPref(Defaults.PREF_VOICE_SPEECH_ENGINE))
     }

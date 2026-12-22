@@ -81,6 +81,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_VOICE_STT_MODEL_CUSTOM = "voice_stt_model_custom";
     public static final String PREF_VOICE_STT_PROMPT = "voice_stt_prompt";
     public static final String PREF_VOICE_STT_DICTIONARY = "voice_stt_dictionary";
+    public static final String PREF_VOICE_PARAKEET_DICTIONARY = "voice_parakeet_dictionary";
     public static final String PREF_VOICE_STT_EXPECTED_LANGUAGES = "voice_stt_expected_languages";
     public static final String PREF_VOICE_TRANSCRIPTION_PROMPT = "voice_transcription_prompt";
     public static final String PREF_VOICE_TRANSCRIPTION_DICTIONARY = "voice_transcription_dictionary";

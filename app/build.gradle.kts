@@ -46,8 +46,8 @@ android {
         applicationId = "helium314.keyboard.wisprboard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 8043
-        versionName = "7.20.0"
+        versionCode = 8044
+        versionName = "7.21.0"
         buildConfigField("boolean", "ALLOW_USER_SUPPLIED_JNI", "false")
         buildConfigField("boolean", "ENABLE_GESTURE_DATA_GATHERING", "false")
         manifestPlaceholders["gestureDataProviderEnabled"] = "false"
@@ -119,6 +119,11 @@ android {
         jniLibs {
             // shrinks APK by 3 MB, zipped size unchanged
             useLegacyPackaging = true
+            // The Parakeet model needs a 64-bit ARM phone, so the runtime of the other ABIs stays out (about 30 MB).
+            excludes += setOf(
+                "lib/armeabi-v7a/libsherpa-onnx-jni.so", "lib/x86/libsherpa-onnx-jni.so",
+                "lib/x86/libonnxruntime.so", "lib/x86_64/libsherpa-onnx-jni.so",
+            )
         }
         resources {
             // Build metadata that the app does not read (no kotlin-reflect): licence copies, multi-release
@@ -184,6 +189,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.6")
     implementation("sh.calvin.reorderable:reorderable:2.4.3") // for easier re-ordering, todo: check 3.0.0
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors
+
+    // Parakeet voice engine: sherpa-onnx with onnxruntime linked in (Apache-2.0). The model is not in the APK.
+    implementation("com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
 
     // test
     testImplementation(kotlin("test"))

@@ -261,14 +261,19 @@ enum class VoiceTranscriptionMode {
 
 /**
  * Which engine turns speech into text. [CLOUD] uploads a WAV to the configured AI provider;
- * [ON_DEVICE] hands the microphone to Android's on-device recognizer and never touches the network.
+ * [ON_DEVICE] hands the microphone to Android's on-device recognizer and never touches the network;
+ * [PARAKEET] records a clip and transcribes it on the phone with the downloaded Parakeet model.
  *
  * The engine covers speech recognition only. Text Fix and auto-polish are LLM features with no
  * on-device equivalent here, so they stay on the cloud provider regardless of this setting.
  */
 enum class SpeechEngine(val prefValue: String) {
     CLOUD("cloud"),
-    ON_DEVICE("on_device");
+    ON_DEVICE("on_device"),
+    PARAKEET("parakeet");
+
+    /** True for an engine that keeps the audio and the text on the phone. */
+    val offline: Boolean get() = this != CLOUD
 
     companion object {
         fun fromPref(value: String?): SpeechEngine =

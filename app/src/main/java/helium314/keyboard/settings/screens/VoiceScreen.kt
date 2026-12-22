@@ -3,8 +3,6 @@ package helium314.keyboard.settings.screens
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,9 +28,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.edit
-import androidx.core.net.toUri
 import helium314.keyboard.keyboard.KeyboardSwitcher
-import helium314.keyboard.latin.common.Links
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -50,7 +46,6 @@ import helium314.keyboard.latin.voice.ModelCatalog
 import helium314.keyboard.latin.voice.OpenRouterClient
 import helium314.keyboard.latin.voice.PolishLevel
 import helium314.keyboard.latin.voice.SpeechEngine
-import helium314.keyboard.latin.voice.isOnDeviceRecognitionAvailable
 import helium314.keyboard.latin.voice.parseExpectedLanguages
 import helium314.keyboard.latin.voice.resolveVoiceModel
 import helium314.keyboard.latin.voice.resolveVoiceSttModel
@@ -66,7 +61,6 @@ import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.ListPickerDialog
 import helium314.keyboard.settings.dialogs.TextInputDialog
-import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.ModelListPreference
@@ -179,7 +173,6 @@ internal fun buildAiScreenItems(
     voiceAutoStop: Boolean = Defaults.PREF_VOICE_AUTO_STOP_SILENCE,
     autoPolishEnabled: Boolean = Defaults.PREF_VOICE_AUTO_POLISH_ENABLED,
     polishModel: String = Defaults.PREF_VOICE_POLISH_MODEL,
-    onDeviceSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     textFixEnabled: Boolean = Defaults.PREF_TEXT_FIX_ENABLED,
     textFix2Enabled: Boolean = Defaults.PREF_TEXT_FIX_2_ENABLED,
     textFixModel: String = Defaults.PREF_TEXT_FIX_MODEL,
@@ -187,8 +180,10 @@ internal fun buildAiScreenItems(
     translateModel: String = Defaults.PREF_TRANSLATE_MODEL,
 ): List<Any?> {
     // Everything from the provider key down to auto-polish describes a network request. The
-    // on-device engine makes none, so showing those rows would offer settings that cannot apply.
+    // offline engines make none, so showing those rows would offer settings that cannot apply.
     val cloud = voiceInputEnabled && speechEngine == SpeechEngine.CLOUD
+    // The cloud engine and the Parakeet engine record the clip with the recorder of the keyboard.
+    val recorder = voiceInputEnabled && speechEngine != SpeechEngine.ON_DEVICE
     // Both Text Fix buttons use the provider, key, ZDR and model rows; only the prompt is per button (UX-015).
     val textFix = textFixEnabled || textFix2Enabled
     // The provider rows show when a feature that is on sends requests to the provider.
@@ -202,8 +197,8 @@ internal fun buildAiScreenItems(
 
         R.string.settings_screen_voice,
         Settings.PREF_VOICE_INPUT_ENABLED,
-        // Below Android 12 the on-device engine cannot work. Keep the row if it is stored, as a way back.
-        if (voiceInputEnabled && (onDeviceSupported || speechEngine != SpeechEngine.CLOUD)) Settings.PREF_VOICE_SPEECH_ENGINE else null,
+        if (voiceInputEnabled) Settings.PREF_VOICE_SPEECH_ENGINE else null,
+        if (voiceInputEnabled && speechEngine == SpeechEngine.PARAKEET) Settings.PREF_VOICE_PARAKEET_DICTIONARY else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_MODEL else null,
         if (cloud && traditionalEnabled && voiceModel == "custom") Settings.PREF_VOICE_MODEL_CUSTOM else null,
         if (cloud && traditionalEnabled) Settings.PREF_VOICE_ACTION_PROMPT_PRESET else null,
@@ -250,15 +245,16 @@ internal fun buildAiScreenItems(
         if (cloud && autoPolishEnabled && polishModel == "custom") Settings.PREF_VOICE_POLISH_MODEL_CUSTOM else null,
         // Shared playback / capture options apply to both flows.
         if (voiceInputEnabled) R.string.voice_shared_category else null,
-        if (voiceInputEnabled) Settings.PREF_VOICE_LANGUAGE_HINT else null,
+        // The Parakeet model finds the language itself and has no input for a hint.
+        if (voiceInputEnabled && speechEngine != SpeechEngine.PARAKEET) Settings.PREF_VOICE_LANGUAGE_HINT else null,
         if (voiceInputEnabled) Settings.PREF_VOICE_SPACE_HEURISTIC else null,
         if (voiceInputEnabled) Settings.PREF_VOICE_HAPTIC_FEEDBACK else null,
         // The platform recogniser owns the microphone end to end: it applies no capture gain we can
         // set. On Android 12 it decides for itself when the utterance ended; on Android 13+ only
         // Stop or the max duration ends the session (UX-004).
-        if (cloud) Settings.PREF_VOICE_MIC_SENSITIVITY else null,
-        if (cloud) Settings.PREF_VOICE_AUTO_STOP_SILENCE else null,
-        if (cloud && voiceAutoStop) Settings.PREF_VOICE_AUTO_STOP_SILENCE_SECONDS else null,
+        if (recorder) Settings.PREF_VOICE_MIC_SENSITIVITY else null,
+        if (recorder) Settings.PREF_VOICE_AUTO_STOP_SILENCE else null,
+        if (recorder && voiceAutoStop) Settings.PREF_VOICE_AUTO_STOP_SILENCE_SECONDS else null,
         R.string.settings_screen_text_fix,
         Settings.PREF_TEXT_FIX_2_ENABLED,
         if (textFix2Enabled) Settings.PREF_TEXT_FIX_2_PROMPT else null,
@@ -356,7 +352,7 @@ fun createVoiceSettings(context: Context) = listOf(
         R.string.voice_speech_engine,
         R.string.voice_speech_engine_summary
     ) {
-        VoiceSpeechEnginePreference(it)
+        SpeechEngineChooser(it)
     },
     Setting(context, Settings.PREF_AI_PROVIDER, R.string.ai_provider) { setting ->
         val ctx = LocalContext.current
@@ -447,6 +443,14 @@ fun createVoiceSettings(context: Context) = listOf(
             onNeutral = { prefs.edit { remove(Settings.PREF_VOICE_STT_PROMPT) } },
             checkTextValid = { text -> text.isNotBlank() }
         )
+    },
+    Setting(
+        context,
+        Settings.PREF_VOICE_PARAKEET_DICTIONARY,
+        R.string.voice_parakeet_dictionary,
+        R.string.voice_parakeet_dictionary_summary
+    ) {
+        TermListPreference(it, Defaults.PREF_VOICE_PARAKEET_DICTIONARY)
     },
     Setting(
         context,
@@ -584,108 +588,6 @@ fun createVoiceSettings(context: Context) = listOf(
 )
 
 /**
- * Whether [engine] may be selected. The on-device engine is the only one a device can fail to
- * support, and selecting it there would leave every dictation failing at the microphone.
- */
-internal fun canSelectSpeechEngine(engine: SpeechEngine, onDeviceAvailable: Boolean): Boolean =
-    engine != SpeechEngine.ON_DEVICE || onDeviceAvailable
-
-/** Picker label for [engine], flagging the on-device entry when the device cannot run it. */
-@StringRes
-internal fun speechEngineLabelRes(engine: SpeechEngine, onDeviceAvailable: Boolean): Int = when {
-    engine == SpeechEngine.CLOUD -> R.string.voice_speech_engine_cloud
-    onDeviceAvailable -> R.string.voice_speech_engine_on_device
-    else -> R.string.voice_speech_engine_on_device_unavailable
-}
-
-/**
- * Engine picker that refuses to select the on-device engine on a device that cannot run it.
- *
- * A plain [ListPreference] would save first and complain second, leaving the user on an engine that
- * fails at every dictation. Selecting it here is blocked instead, and the user gets the steps that
- * actually make it work.
- */
-@Composable
-private fun VoiceSpeechEnginePreference(setting: Setting) {
-    val ctx = LocalContext.current
-    val prefs = ctx.prefs()
-    val selectedValue by rememberStringPreferenceState(setting.key, Defaults.PREF_VOICE_SPEECH_ENGINE)
-    var showPicker by rememberSaveable { mutableStateOf(false) }
-    var showSetupGuide by rememberSaveable { mutableStateOf(false) }
-    // Probed on demand, not on every recomposition: this queries the PackageManager, and the
-    // settings list recomposes far more often than a speech service gets installed. Re-probed when
-    // the picker opens so returning from the system settings screen immediately unblocks the option.
-    var availabilityProbe by remember { mutableIntStateOf(0) }
-    val onDeviceAvailable = remember(availabilityProbe) { isOnDeviceRecognitionAvailable(ctx) }
-
-    val items = SpeechEngine.entries.map {
-        stringResource(speechEngineLabelRes(it, onDeviceAvailable)) to it.prefValue
-    }
-    val selectedItem = items.firstOrNull { it.second == selectedValue }
-
-    Preference(
-        name = setting.title,
-        description = selectedItem?.first,
-        onClick = {
-            availabilityProbe++
-            showPicker = true
-        },
-    )
-    if (showPicker) {
-        ListPickerDialog(
-            onDismissRequest = { showPicker = false },
-            items = items,
-            onItemSelected = { item ->
-                // Re-probed rather than reusing onDeviceAvailable: the user may have installed a
-                // speech service since the picker opened.
-                if (!canSelectSpeechEngine(SpeechEngine.fromPref(item.second), isOnDeviceRecognitionAvailable(ctx))) {
-                    availabilityProbe++
-                    showSetupGuide = true
-                    return@ListPickerDialog
-                }
-                if (item.second == selectedValue) return@ListPickerDialog
-                prefs.edit { putString(setting.key, item.second) }
-                // The engine decides which voice buttons the long-press Return menu offers.
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            },
-            selectedItem = selectedItem,
-            title = { Text(setting.title) },
-            getItemName = { it.first },
-        )
-    }
-    if (showSetupGuide) {
-        val noSettingsScreenMessage = stringResource(R.string.voice_on_device_settings_unavailable)
-        // ThreeButtonAlertDialog rather than ConfirmationDialog: the setup steps are long enough to
-        // clip on a short screen without scrollContent. "Get the app" deliberately leaves the dialog
-        // open, so the user can come straight back for the settings step.
-        ThreeButtonAlertDialog(
-            onDismissRequest = { showSetupGuide = false },
-            title = { Text(stringResource(R.string.voice_on_device_unavailable_title)) },
-            content = { Text(stringResource(R.string.voice_on_device_unavailable_message)) },
-            scrollContent = true,
-            confirmButtonText = stringResource(R.string.voice_on_device_open_settings),
-            onConfirmed = {
-                // Package visibility makes resolveActivity unreliable for another app's settings
-                // screen, so just try it and report the miss.
-                runCatching {
-                    ctx.startActivity(Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS))
-                }.onFailure {
-                    Toast.makeText(ctx, noSettingsScreenMessage, Toast.LENGTH_LONG).show()
-                }
-            },
-            neutralButtonText = stringResource(R.string.voice_on_device_get_app),
-            onNeutral = {
-                runCatching {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Links.ON_DEVICE_SPEECH_SERVICE.toUri()))
-                }.onFailure {
-                    Toast.makeText(ctx, noSettingsScreenMessage, Toast.LENGTH_LONG).show()
-                }
-            },
-        )
-    }
-}
-
-/**
  * Saves [key] for [provider] (an empty key removes it) off the main thread: `SecretStore.setApiKey`
  * does a synchronous `commit()` and an AndroidKeyStore call, hundreds of milliseconds on some
  * devices. When the save fails, shows a toast and gives the length of the stored key to
@@ -696,7 +598,10 @@ internal fun CoroutineScope.launchApiKeySave(ctx: Context, provider: AiProvider,
         val storedLength = withContext(Dispatchers.IO) {
             if (runCatching { SecretStore.setApiKey(ctx, provider.apiKeyPrefKey(), key) }.isSuccess) null
             else SecretStore.getApiKey(ctx, provider.apiKeyPrefKey(), provider.defaultApiKey()).length
-        } ?: return@launch
+        }
+        // The stored key changed now: the engine chooser reads it again.
+        apiKeyEdits.intValue++
+        if (storedLength == null) return@launch
         Toast.makeText(ctx, R.string.voice_error_secure_storage_unavailable, Toast.LENGTH_SHORT).show()
         onFailure(storedLength)
     }
@@ -848,7 +753,7 @@ private fun VoicePromptPresetPreference(setting: Setting) {
 }
 
 /** Counts key saves and removals, so that the test row drops a result for an old key. Not persisted. */
-private val apiKeyEdits = mutableIntStateOf(0)
+internal val apiKeyEdits = mutableIntStateOf(0)
 
 @Composable
 private fun VoiceTestKeyPreference(setting: Setting) {
